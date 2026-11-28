@@ -1,0 +1,300 @@
+{
+  "mentorship": {
+    "id": "mentorship",
+    "name": "Mentorship",
+    "version": 4,
+    "formats": [
+      "quick-ask",
+      "doc-review",
+      "single-session",
+      "office-hours",
+      "ongoing-advisory"
+    ],
+    "fields": [],
+    "milestones": [],
+    "legacyMilestones": [
+      {
+        "id": "goals",
+        "title": "Goals defined",
+        "description": "Agree on the founder’s priority goals and success measures.",
+        "evidence": false
+      },
+      {
+        "id": "session",
+        "title": "Sessions scheduled",
+        "description": "Book the agreed guidance session or recurring check-ins together.",
+        "evidence": false
+      },
+      {
+        "id": "guidance",
+        "title": "Guidance delivered",
+        "description": "Share the agreed guidance and key takeaways.",
+        "evidence": true
+      },
+      {
+        "id": "followup",
+        "title": "Follow-up actions logged",
+        "description": "Capture the agreed next steps and owners.",
+        "evidence": false
+      },
+      {
+        "id": "reviewed",
+        "title": "Progress reflected on together",
+        "description": "Discuss progress and what comes next. This shared reflection is separate from the private review after completion.",
+        "evidence": false
+      }
+    ]
+  },
+  "marketing": {
+    "id": "marketing",
+    "name": "Audience Swap",
+    "version": 2,
+    "fields": [
+      {
+        "id": "audiences",
+        "label": "Audience sizes",
+        "type": "text",
+        "placeholder": "For example: ours 45,000 subscribers · theirs 50,000",
+        "help": "Swaps more than 10 times uneven are flagged in matching. Record any agreed adjustment here."
+      },
+      {
+        "id": "sendDate",
+        "label": "Send date",
+        "type": "date"
+      },
+      {
+        "id": "assetDeadline",
+        "label": "Assets due",
+        "type": "date"
+      }
+    ],
+    "milestones": [
+      {
+        "id": "assets",
+        "title": "Assets shared",
+        "description": "Share the copy, images and links each side will promote.",
+        "evidence": false
+      },
+      {
+        "id": "draft",
+        "title": "Draft approved",
+        "description": "Each side approves how it will be presented to the other’s audience.",
+        "evidence": false
+      },
+      {
+        "id": "send",
+        "title": "Send date locked",
+        "description": "Confirm the agreed send dates for both audiences.",
+        "evidence": false
+      },
+      {
+        "id": "swap",
+        "title": "Swap executed",
+        "description": "Both promotions go out as agreed.",
+        "evidence": false
+      },
+      {
+        "id": "results",
+        "title": "Results reported",
+        "description": "Share reach, clicks and sign-ups from each send.",
+        "evidence": true
+      }
+    ],
+    "termPlaceholders": {
+      "goal": "For example: Introduce each other to our newsletter readers",
+      "scope": "For example: Each side writes one feature about the other and sends it once.",
+      "timeline": "For example: Both sends in the week of 8 December",
+      "commitment": "For example: One feature and one send each",
+      "compensation": "For example: One newsletter feature each way"
+    }
+  },
+  "beta": {
+    "id": "beta",
+    "name": "Evaluation and Feedback",
+    "version": 2,
+    "fields": [
+      {
+        "id": "testerCount",
+        "label": "Number of testers",
+        "type": "number",
+        "placeholder": "For example: 50"
+      },
+      {
+        "id": "feedbackMethod",
+        "label": "How feedback is collected",
+        "type": "select",
+        "options": [
+          ["A shared form", "A shared form"],
+          ["A video call", "A video call"],
+          ["Comments in a shared doc", "Comments in a shared doc"],
+          ["A written report", "A written report"],
+          ["Messages in the room chat", "Messages in the room chat"]
+        ]
+      }
+    ],
+    "milestones": [
+      {
+        "id": "scope",
+        "title": "Scope defined",
+        "description": "Confirm what will be tested and what success looks like.",
+        "evidence": false,
+        "completedByTerms": true
+      },
+      {
+        "id": "testers",
+        "title": "Testers assigned",
+        "description": "Invite the agreed number of testers.",
+        "evidence": false
+      },
+      {
+        "id": "testing",
+        "title": "Testing round",
+        "description": "Run the agreed testing window.",
+        "evidence": true
+      },
+      {
+        "id": "feedback",
+        "title": "Feedback submitted",
+        "description": "Collect feedback using the agreed method.",
+        "evidence": true
+      },
+      {
+        "id": "issues",
+        "title": "Issues reviewed",
+        "description": "Review findings and agree on next steps.",
+        "evidence": false
+      }
+    ],
+    "termPlaceholders": {
+      "goal": "For example: Get 20 students to test our onboarding",
+      "scope": "For example: We share a test build and a feedback form; you recruit testers and send a summary.",
+      "timeline": "For example: Two weeks from 1 December",
+      "commitment": "For example: About 2 hours a week each",
+      "compensation": "For example: Testers for our app in return for testers for yours"
+    }
+  },
+  "swap": {
+    "id": "swap",
+    "name": "Technical Development",
+    "version": 1,
+    "fields": [
+      {
+        "id": "sessionCount",
+        "label": "Working sessions",
+        "type": "number",
+        "placeholder": "For example: 2"
+      },
+      {
+        "id": "shareFormat",
+        "label": "How you will share",
+        "type": "select",
+        "options": [
+          ["Calls", "Calls"],
+          ["A shared document", "A shared document"],
+          ["Async comments", "Async comments"],
+          ["Working sessions in person", "Working sessions in person"],
+          ["A mix of these", "A mix of these"]
+        ]
+      }
+    ],
+    "milestones": [
+      {
+        "id": "scope",
+        "title": "Trade agreed",
+        "description": "Confirm what each side shares and what a useful result looks like.",
+        "evidence": false,
+        "completedByTerms": true
+      },
+      {
+        "id": "first-share",
+        "title": "First side shared",
+        "description": "One side delivers their part: a review, playbook, introduction or working session.",
+        "evidence": true
+      },
+      {
+        "id": "second-share",
+        "title": "Second side shared",
+        "description": "The other side delivers their part.",
+        "evidence": true
+      },
+      {
+        "id": "applied",
+        "title": "Advice applied",
+        "description": "Each side notes what they will change as a result.",
+        "evidence": false
+      },
+      {
+        "id": "wrap-up",
+        "title": "Wrap-up",
+        "description": "Agree whether to continue or close the swap.",
+        "evidence": false
+      }
+    ],
+    "termPlaceholders": {
+      "goal": "For example: Set launch pricing using each other’s experience",
+      "scope": "For example: You review our pricing page; we review your onboarding and write up notes.",
+      "timeline": "For example: Two weeks",
+      "commitment": "For example: Two calls of 45 minutes each",
+      "compensation": "For example: Pricing advice in return for product feedback"
+    }
+  },
+  "funding": {
+    "id": "funding",
+    "name": "Funding",
+    "version": 1,
+    "fields": [
+      {
+        "id": "target",
+        "label": "What you're raising or applying for",
+        "type": "text",
+        "placeholder": "For example: a pre-seed round or a university grant"
+      },
+      {
+        "id": "shareFormat",
+        "label": "How you will share",
+        "type": "select",
+        "options": [
+          ["Investor introductions", "Investor introductions"],
+          ["A shared grant list", "A shared grant list"],
+          ["Pitch deck reviews", "Pitch deck reviews"],
+          ["Financial model reviews", "Financial model reviews"],
+          ["A mix of these", "A mix of these"]
+        ]
+      }
+    ],
+    "milestones": [
+      {
+        "id": "scope",
+        "title": "Plan agreed",
+        "description": "Agree what each side shares: investor contacts, grant leads, pitch feedback or pricing advice.",
+        "evidence": false,
+        "completedByTerms": true
+      },
+      {
+        "id": "materials",
+        "title": "Materials reviewed",
+        "description": "Each side reviews the other's deck, application or financial model and leaves written feedback.",
+        "evidence": true
+      },
+      {
+        "id": "leads",
+        "title": "Leads shared",
+        "description": "Share the investor, grant or partner leads you agreed.",
+        "evidence": true
+      },
+      {
+        "id": "wrap-up",
+        "title": "Wrap-up",
+        "description": "Note what came of it and whether to keep helping each other.",
+        "evidence": false
+      }
+    ],
+    "termPlaceholders": {
+      "goal": "For example: Get our pre-seed deck in front of three angel investors",
+      "scope": "For example: You review our deck and share two investor contacts; we review your grant application.",
+      "timeline": "For example: Three weeks",
+      "commitment": "For example: One review call and written notes each",
+      "compensation": "For example: Investor introductions in return for grant feedback"
+    }
+  }
+}

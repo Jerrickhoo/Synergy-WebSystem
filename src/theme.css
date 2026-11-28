@@ -1,0 +1,455 @@
+/*
+ * Synergy design system: the single source of tokens for every stylesheet.
+ * Feature styles consume these variables; they never define raw colours,
+ * radii, type sizes or durations of their own. Light is the initial mode.
+ */
+:root {
+  color-scheme: light;
+
+  /* Type: one UI family; mono is reserved for codes and identifiers. */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-mono:
+    ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --font-caption: var(--text-sm);
+  --font-body: var(--text-md);
+  --font-title: 20px;
+  --font-display: 32px;
+
+  /* Spacing: 4px base. Tight inside a group, larger between groups. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --page-gutter: clamp(16px, 3vw, 32px);
+
+  /* Radius: nested elements use outer radius minus the gap between them. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+  --control-radius: var(--radius-md);
+
+  /* Motion: short, purposeful, and disabled under reduced motion. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --stagger: 40ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Layers */
+  --layer-popover: 30;
+
+  /* Brand and neutrals */
+  --brand: #00726f;
+  --brand-dark: #004543;
+  --sidebar: var(--brand-dark);
+  --sidebar-deep: var(--brand-dark);
+  --ink: #1c2b23;
+  --muted: #4f6056;
+  --line: #c8d2cc;
+  --paper: #ffffff;
+  /* A sage tint a step below the white cards, so cards read as raised. */
+  --canvas: #e8eee9;
+  /* Behind workspace pages: a low-poly tile that repeats down the page
+     (scripts/generate-backdrop.js), with light from the top-left over its
+     top. The images sit in src/assets so each new version gets a new
+     filename and no browser keeps an old copy. */
+  --canvas-art: url("./assets/workspace-backdrop.svg");
+  /* Curved, so it reaches nothing at the bottom of its 900px box at any
+     width and leaves no edge. */
+  --canvas-light: radial-gradient(
+    70% 100% at 0 0,
+    rgb(255 255 255 / 0.3),
+    rgb(255 255 255 / 0.12) 40%,
+    transparent
+  );
+  --surface-soft: #eaf0eb;
+  --green: var(--brand);
+  --green-dark: var(--brand-dark);
+  --green-soft: #e3f1f0;
+  --lime: #27675e;
+  --accent-solid: var(--brand);
+  --accent-hover: var(--brand-dark);
+  --on-accent: #ffffff;
+
+  /* Accent: one warm hue, used only for things that need the user. */
+  --accent: #e07a3f;
+  --on-accent-warm: #1c2b23;
+  --accent-text: #a8401a;
+  --accent-soft: #fdeee4;
+  --orange: var(--accent);
+
+  --control-border: #7b9896;
+  --control-focus: var(--brand);
+  --surface-hover: #e3f1f0;
+  --surface-hover-border: #7b9896;
+  --surface-hover-shadow: 0 0 0 3px #00726f0a;
+  /* Resting cards: lifted off the canvas, with a lighter edge than --line. */
+  --shadow: 0 1px 2px #102a2412, 0 6px 16px #102a240d;
+  --card-border: #d3ddd7;
+  --shadow-raised: 0 1px 2px #102a2410, 0 4px 12px #102a240c;
+  --overlay-shadow: 0 8px 28px #102a2420;
+  /* Dims the page around the quick tour's highlight. */
+  --tour-scrim: #031413b3;
+  --skeleton: #d9e2dc;
+  --skeleton-shine: #f1f5f2;
+
+  --danger-text: #9b332c;
+  --danger-soft: #fff0ee;
+  --danger-border: #b6635c;
+  --danger-solid: #9b332c;
+  --warning-text: #765019;
+  --warning-soft: #f8efd9;
+  --warning-border: #a58445;
+  --warning-solid: #795718;
+  --info-text: #305d87;
+  --info-soft: #e8f1fb;
+  --info-border: #6689aa;
+  --info-solid: #305d87;
+  --purple-text: #6b477e;
+  --purple-soft: #f0e9f6;
+  --purple-border: #9975af;
+  --purple-solid: #6b477e;
+
+  /* Score factors: one hue each, shared by the guide's bar and drawings. */
+  --factor-need: var(--brand);
+  --factor-expertise: #6b477e;
+  --factor-industry: #305d87;
+  --factor-stage: #795718;
+  --factor-goal: #8f3866;
+  --factor-availability: #2f6b4f;
+  --factor-format: #4f5b93;
+  --on-factor: #ffffff;
+  /* Collaborators on the Home calendar: eight hues in a fixed order,
+     validated for colour-blind separation on --paper. Every item also names
+     its collaborator, so colour is never the only cue. */
+  --collab-1: #2a78d6;
+  --collab-2: #eb6834;
+  --collab-3: #1baf7a;
+  --collab-4: #eda100;
+  --collab-5: #e87ba4;
+  --collab-6: #008300;
+  --collab-7: #6250d6;
+  --collab-8: #e34948;
+  --collab-other: #7b8a85;
+}
+/*
+ * Dark: low-chroma neutrals on the brand's teal hue (not the light theme's
+ * green), stepping lighter as surfaces rise: sidebar < canvas < paper <
+ * surface-soft. Lines stay quiet so spacing does the grouping; controls keep
+ * a 3:1 border. Brand teal remains the one saturated block (primary actions,
+ * the active nav item); hover lifts it rather than darkening into the page.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sidebar: #0a1110;
+  --sidebar-deep: #0a1110;
+  --ink: #e3ebe9;
+  --muted: #a1b3af;
+  --line: #2d3d3b;
+  --paper: #162020;
+  --canvas: #0e1514;
+  --canvas-art: url("./assets/workspace-backdrop-dark.svg");
+  --canvas-light: radial-gradient(
+    70% 100% at 0 0,
+    rgb(255 255 255 / 0.04),
+    transparent
+  );
+  --surface-soft: #1e2a29;
+  --green: #7fd3cc;
+  --green-dark: #a6e3dd;
+  --green-soft: #163a37;
+  --lime: #8fd6cf;
+  --accent-hover: #0b7f7b;
+  --accent: #f2a272;
+  --on-accent-warm: #0e1514;
+  --accent-text: #f6b48a;
+  --accent-soft: #3a2619;
+  --control-border: #6b8682;
+  --control-focus: #7fd3cc;
+  --surface-hover: #1c3432;
+  --surface-hover-border: #4f7470;
+  --surface-hover-shadow: 0 0 0 3px #7fd3cc14;
+  --shadow: 0 1px 2px #00000040;
+  --card-border: var(--line);
+  --shadow-raised: 0 1px 2px #00000059, 0 4px 12px #00000040;
+  --overlay-shadow: 0 16px 48px #00000080;
+  --skeleton: #1e2a29;
+  --skeleton-shine: #283634;
+  --danger-text: #ffb6ad;
+  --danger-soft: #3a2422;
+  --danger-border: #a8665f;
+  --danger-solid: #9b3932;
+  --warning-text: #f0cf8d;
+  --warning-soft: #342c1b;
+  --warning-border: #96804f;
+  --warning-solid: #795718;
+  --info-text: #b2d5fa;
+  --info-soft: #1c2f42;
+  --info-border: #6d8fb0;
+  --info-solid: #386592;
+  --purple-text: #dfc1f5;
+  --purple-soft: #2e2540;
+  --purple-border: #9a7eb0;
+  --purple-solid: #74528d;
+  --factor-need: #7fd3cc;
+  --factor-expertise: #d3b3e8;
+  --factor-industry: #a6cbef;
+  --factor-stage: #e2c27e;
+  --factor-goal: #ecaacb;
+  --factor-availability: #9fd9b4;
+  --factor-format: #b8c0f0;
+  --on-factor: #0e1514;
+  --collab-1: #3987e5;
+  --collab-2: #d95926;
+  --collab-3: #199e70;
+  --collab-4: #c98500;
+  --collab-5: #d55181;
+  --collab-6: #0ca30c;
+  --collab-7: #9085e9;
+  --collab-8: #e66767;
+  --collab-other: #8a9a95;
+}
+
+/* Typography rules that apply everywhere. */
+:root {
+  font-family: var(--font-sans);
+}
+h1,
+h2,
+h3,
+h4,
+.page h1 {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+code,
+kbd,
+samp,
+.mono,
+input[autocomplete="one-time-code"] {
+  font-family: var(--font-mono);
+}
+/* Numbers that are compared, counted or scanned line up in columns. */
+time,
+table,
+.num,
+.tag,
+.fit-ring,
+.nav-count,
+.notification-dot,
+.workspace-metric > strong,
+.metric-value,
+.calendar-day-number,
+.pagination,
+input[type="number"],
+input[type="date"],
+input[type="time"],
+[class*="count"],
+[class*="score"],
+[class*="stat"],
+[class*="date"],
+[class*="progress"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn.primary,
+.login-submit,
+.calendar-day.selected .calendar-day-number {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--on-accent);
+}
+.btn.primary:hover:not(:disabled),
+.login-submit:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+button:disabled,
+input:disabled,
+textarea:disabled {
+  background: var(--surface-soft);
+  border-color: var(--line);
+  color: var(--muted);
+}
+:focus-visible {
+  outline-color: var(--control-focus);
+}
+.toast {
+  --toast-color: var(--green-dark);
+  --toast-soft: var(--green-soft);
+}
+.toast-error {
+  --toast-color: var(--danger-text);
+  --toast-soft: var(--danger-soft);
+}
+.toast-info {
+  --toast-color: var(--info-text);
+  --toast-soft: var(--info-soft);
+}
+
+/* Accent: counts and markers that are waiting on the user. */
+.nav-count,
+.nav-btn.active .nav-count,
+.notification-dot {
+  background: var(--accent);
+  color: var(--on-accent-warm);
+  font-weight: 700;
+}
+.notification-entry.unread {
+  border-left-color: var(--accent);
+}
+.deal-next.mine {
+  color: var(--accent-text);
+}
+
+[data-theme="dark"] .login-artwork {
+  opacity: 0.16;
+}
+/* The near-black sidebar needs an edge against the canvas. */
+[data-theme="dark"] .sidebar,
+[data-theme="dark"] .mobile-more-sheet {
+  border-right-color: var(--line);
+}
+[data-theme="dark"] .brand-name {
+  color: var(--ink);
+}
+[data-theme="dark"] .sidebar .brand-name,
+[data-theme="dark"] .drawer-head .brand-name {
+  color: #ffffff;
+}
+.filter-toggle svg circle {
+  fill: var(--paper);
+}
+
+/* Loading: the control that started a request shows its progress. */
+.btn[data-pending],
+button[data-pending] {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+}
+.btn[data-pending] > *,
+button[data-pending] > * {
+  visibility: hidden;
+}
+.btn[data-pending]::after,
+button[data-pending]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--muted);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spinner-turn 0.7s linear infinite;
+}
+.btn.primary[data-pending]::after {
+  border-color: var(--on-accent);
+  border-right-color: transparent;
+}
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+      90deg,
+      transparent,
+      var(--skeleton-shine),
+      transparent
+    )
+    var(--skeleton);
+  background-size: 200% 100%;
+  animation: skeleton-shine 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+/* Feedback: animate the change the user just caused. */
+.btn,
+.icon-btn,
+.bookmark-btn,
+.tab {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.bookmark-btn.is-saved svg {
+  animation: saved-pop var(--duration-slow) var(--ease-spring);
+}
+@keyframes saved-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.nav-count,
+.notification-dot {
+  animation: count-in var(--duration-base) var(--ease-spring);
+}
+@keyframes count-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .skeleton {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  :root {
+    --control-focus: Highlight;
+    --control-border: ButtonText;
+    --line: CanvasText;
+    --card-border: CanvasText;
+    --canvas-art: none;
+    --canvas-light: none;
+  }
+}

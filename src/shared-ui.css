@@ -1,0 +1,697 @@
+/* Phase 1: identity, form controls, and feedback shared by both roles. */
+.room-partners strong,
+.stage {
+  overflow-wrap: anywhere;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Post-test polish: shared interactive surfaces and custom single selects. */
+.interactive-surface {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.interactive-surface:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--surface-hover-border);
+  box-shadow: var(--surface-hover-shadow);
+}
+.interactive-surface:focus-visible,
+.password-toggle:focus-visible,
+.prototype-role-help > summary:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 3px;
+}
+.top-actions {
+  margin-left: auto;
+}
+/* Home: a plain greeting, then the next step as the page's main feature. */
+.home-welcome {
+  margin-bottom: var(--space-5);
+}
+.home-welcome h1 {
+  margin: 0;
+  font-size: var(--text-3xl);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+@media (max-width: 560px) {
+  .home-welcome h1 {
+    font-size: var(--text-2xl);
+  }
+}
+.home-welcome .home-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--green-soft);
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.home-sample-note {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.home-status-count {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--green-dark);
+  font-variant-numeric: tabular-nums;
+}
+.home-welcome .home-status {
+  padding-left: var(--space-4);
+}
+/* Something is waiting on the user: switch to the accent hue. */
+.home-welcome .home-status.urgent {
+  background: var(--accent-soft);
+}
+.home-status.urgent .home-status-count {
+  color: var(--accent-text);
+}
+@media (max-width: 560px) {
+  .home-welcome .home-status {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-3) var(--space-4);
+  }
+}
+.home-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+.home-next-copy {
+  min-width: 0;
+}
+.home-next h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.25;
+}
+.home-next-copy p {
+  max-width: 56ch;
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+.home-next-go {
+  flex-shrink: 0;
+}
+.simple-home .workspace-metrics {
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.simple-home .workspace-metric {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  padding: var(--space-4);
+  min-height: 0;
+}
+.simple-home .workspace-metric:hover {
+  background: var(--surface-hover);
+  border-color: var(--control-border);
+}
+.simple-home .workspace-metric:focus-visible {
+  outline: 3px solid var(--control-focus);
+  outline-offset: 3px;
+}
+/* Label, then the number as the hero, then a quieter hint: 13 / 36 / 13. */
+.simple-home .workspace-metric .metric-heading {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.simple-home .workspace-metric > strong {
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: var(--space-3) 0 var(--space-2);
+}
+.simple-home .metric-heading > svg:first-child {
+  margin: 0;
+  width: 19px;
+  height: 19px;
+  color: var(--green-dark);
+}
+.simple-home .metric-heading > svg:last-child {
+  margin-left: auto;
+}
+.simple-home .metric-detail {
+  margin-top: auto;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+@media (max-width: 760px) {
+  .home-next {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-5);
+  }
+  .simple-home .workspace-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .simple-home .workspace-metric > strong {
+    font-size: var(--text-2xl);
+    margin: var(--space-2) 0 var(--space-1);
+  }
+}
+.app:not(.onboarding) #main-content {
+  /* The tile repeats for the whole page, so it never runs out; the light
+     fades out within its own box at the top, so it leaves no edge. */
+  background:
+    var(--canvas-light) top left / 100% 900px no-repeat,
+    var(--canvas-art) top left / 1200px 1200px repeat,
+    var(--canvas);
+  /* On phones the shell doesn't stretch it, so a short page still fills the
+     screen rather than ending in plain canvas. */
+  min-height: 100vh;
+}
+.btn.danger {
+  border-color: var(--danger-border);
+  background: var(--danger-solid);
+  color: var(--on-accent);
+}
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--danger-border);
+  background: var(--danger-solid);
+  color: var(--on-accent);
+}
+.password-wrap input {
+  padding-right: 54px;
+}
+/* Edge/IE draw their own reveal eye inside password inputs; we already have a toggle. */
+.password-wrap input::-ms-reveal,
+.password-wrap input::-ms-clear {
+  display: none;
+}
+.password-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: var(--control-radius);
+}
+.password-toggle svg {
+  width: 22px;
+  height: 22px;
+}
+.password-toggle:hover {
+  background: var(--surface-hover);
+}
+.prototype-role-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.prototype-role-help {
+  position: relative;
+}
+.prototype-role-help > summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--control-radius);
+  color: var(--green-dark);
+  cursor: pointer;
+  list-style: none;
+}
+.prototype-role-help > summary::-webkit-details-marker {
+  display: none;
+}
+.prototype-role-help svg {
+  width: 18px;
+  height: 18px;
+}
+.prototype-role-help > summary:hover {
+  background: var(--surface-hover);
+}
+.prototype-role-help p {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: min(280px, calc(100vw - 48px));
+  padding: 14px 16px;
+  margin: 0 0 6px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  box-shadow: var(--overlay-shadow);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.select-field {
+  position: relative;
+  min-width: 0;
+}
+.select-field label {
+  display: block;
+  margin-bottom: 6px;
+}
+.select-field select.select-field-native {
+  display: none;
+}
+.select-field-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.select-field-trigger > span,
+.select-field-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.select-field-trigger > svg,
+.select-field-option > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.select-field-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.select-field-trigger[aria-invalid="true"] {
+  border-color: var(--danger-border);
+}
+.select-field-error {
+  color: var(--danger-text);
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.select-field-options {
+  position: fixed;
+  inset: auto;
+  z-index: var(--layer-popover);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--overlay-shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.select-field-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - 4px);
+  cursor: pointer;
+}
+.select-field-option[aria-selected="true"] {
+  color: var(--green-dark);
+  font-weight: 650;
+}
+.select-field-option[data-highlighted="true"] {
+  background: var(--surface-hover);
+  border-color: var(--surface-hover-border);
+}
+.select-field-option[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.select-field-empty {
+  margin: 0;
+  padding: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .interactive-surface {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .select-field-option[data-highlighted="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .select-field-trigger,
+  .select-field-options {
+    border-color: ButtonText;
+  }
+}
+/* The mark is an S, so keep a clear gap before the "Synergy" wordmark. */
+.brand {
+  gap: 11px;
+}
+.brand-symbol {
+  width: 23px;
+  height: 37px;
+}
+.brand-name {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -1px;
+}
+.brand.brand-compact {
+  gap: 10px;
+}
+.brand-compact .brand-symbol {
+  width: 20px;
+  height: 32px;
+}
+.brand-compact .brand-name {
+  font-size: 25px;
+}
+@media (max-width: 760px) {
+  .mobile-brand .brand {
+    gap: 8px;
+  }
+  .mobile-brand .brand-symbol {
+    width: 18px;
+    height: 29px;
+  }
+}
+@media (max-width: 370px) {
+  .mobile-brand .brand {
+    gap: 7px;
+  }
+  .mobile-brand .brand-symbol {
+    width: 16px;
+    height: 26px;
+  }
+}
+.account-button[aria-current="page"] .avatar {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+.avatar {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.avatar > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.avatar > .avatar-default {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.discovery-start > div {
+  flex: 1;
+  min-width: 0;
+}
+.discovery-start {
+  flex-wrap: wrap;
+}
+.score-guide > .score-help {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+.score-guide > .score-help:hover,
+.score-guide > .score-help:focus-visible {
+  color: var(--green-dark);
+  background: var(--surface-soft);
+  text-decoration: none;
+}
+.score-guide > .score-help:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.discovery-sort label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  border-color: var(--control-focus);
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+.discovery-page .discovery-sort {
+  width: 250px;
+  max-width: 100%;
+}
+.calendar-main-toolbar .select-field {
+  max-width: min(320px, 100%);
+}
+.calendar-collaboration-filter > .select-field {
+  width: 300px;
+  max-width: 100%;
+}
+.login-screen {
+  position: relative;
+  isolation: isolate;
+  background: var(--surface-soft);
+}
+.login-artwork {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+.login-panel {
+  background: transparent;
+  padding: 56px 24px;
+}
+.login-form-wrap {
+  max-width: 440px;
+  padding: 36px 40px 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: 0 12px 40px #26432f0a;
+}
+.login-mobile-brand {
+  margin-bottom: 30px;
+}
+.login-heading {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+.login-subheading {
+  font-size: 14px;
+  margin-bottom: 26px;
+}
+.login-form input,
+.login-submit {
+  border-radius: var(--control-radius);
+}
+/* The sign-in message floats over the top of the card, so the fields never
+   move when an error appears or is dismissed. */
+.login-form-wrap {
+  position: relative;
+}
+.login-form-wrap #toast-root {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  bottom: auto;
+  left: var(--space-4);
+  width: auto;
+  max-width: none;
+}
+.login-form-wrap .toast {
+  box-shadow: var(--overlay-shadow);
+  animation: login-toast-in var(--duration-base) var(--ease-out);
+}
+@keyframes login-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-form-wrap .toast {
+    animation: none;
+  }
+}
+
+.toast {
+  padding: 14px;
+  gap: 12px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--overlay-shadow);
+}
+.toast-error {
+  border-color: var(--line);
+}
+.toast-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--toast-soft);
+}
+.toast-copy {
+  padding-top: 3px;
+}
+.toast-copy p {
+  color: var(--muted);
+}
+.toast-dismiss {
+  margin: -4px -4px -4px 0;
+  border-radius: var(--radius-sm);
+}
+.connection-banner.workspace-connection {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.workspace-connection > svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.workspace-connection strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.workspace-connection p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .discovery-page .panel-head {
+    flex-wrap: wrap;
+  }
+  .discovery-page .discovery-sort {
+    width: 100%;
+    max-width: 100%;
+  }
+  .login-panel {
+    padding: 32px 16px;
+  }
+  .login-form-wrap {
+    max-width: 400px;
+    padding: 28px 24px;
+    border-radius: var(--radius-lg);
+  }
+  .login-artwork {
+    opacity: 0.55;
+  }
+  .login-heading {
+    font-size: 24px;
+  }
+  .connection-banner.workspace-connection {
+    padding: 14px 16px;
+  }
+}
+
+/* Readiness plan P1: sections stacked on one page are separated by the
+   spacing scale, never left touching. */
+.page-stack {
+  display: grid;
+  gap: var(--space-6);
+}
+.page-stack-action {
+  justify-self: start;
+}
+.profile-live {
+  margin-bottom: var(--space-5);
+}
+
+/* Readiness plan P2: one styled file chooser (FilePicker). */
+.file-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.file-picker-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-caption);
+}
+
+/* Sign-in email: the password reset, email verification and "Check your
+   inbox" screens. */
+.account-email-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.link-btn.inline-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.field-label-row a.link-btn {
+  text-decoration: none;
+}
+.field-label-row a.link-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* "Send again in 42s" keeps its width as the seconds change. */
+.countdown-button {
+  font-variant-numeric: tabular-nums;
+}

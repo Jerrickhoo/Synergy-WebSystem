@@ -1,0 +1,37 @@
+{
+  "name": "synergy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/start.js",
+    "backup": "node server/backup.js",
+    "seed:showcase": "node scripts/seed-showcase.js",
+    "benchmark": "node server/benchmark.js",
+    "test:e2e": "playwright test",
+    "test:unit": "node --test tests/*.test.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "check:format": "prettier --check src server tests scripts *.js index.html README.md docs/operations/DEPLOYMENT.md docs/archive/AUDIT.md docs/archive/QA-REPORT.md render.yaml .github/workflows/checks.yml",
+    "format": "prettier --write src server tests scripts *.js index.html README.md docs/operations/DEPLOYMENT.md docs/archive/AUDIT.md docs/archive/QA-REPORT.md render.yaml .github/workflows/checks.yml",
+    "check:references": "node scripts/check-references.js"
+  },
+  "dependencies": {
+    "immer": "^11.1.21",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.64.1",
+    "@vitejs/plugin-react": "^6.1.2",
+    "prettier": "^3.9.10",
+    "vite": "^8.3.4"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

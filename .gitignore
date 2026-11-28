@@ -1,0 +1,13 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+*.local
+artifacts/
+.data/
+output/
+.playwright-cli/
+.env
+.env.*
+!.env.example
+.netlify/

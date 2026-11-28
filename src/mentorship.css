@@ -1,0 +1,726 @@
+.mentor-next {
+  margin-bottom: 24px;
+}
+
+.mentor-next h2,
+.mentorship-brief h2 {
+  margin: 6px 0 12px;
+}
+.mentor-next > .btn {
+  margin-top: 16px;
+}
+.mentor-home .collaboration-row > div,
+.mentee-identity > div,
+.mentorship-brief > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mentor-home .collaboration-row .btn,
+.mentor-home .collaboration-row .link-btn {
+  flex-shrink: 0;
+}
+.mentee-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.mentorship-brief {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 28px;
+  margin-bottom: 24px;
+}
+.mentorship-brief p {
+  line-height: 1.6;
+  margin: 8px 0 12px;
+  white-space: pre-line;
+}
+.introduction-brief {
+  margin-top: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.introduction-row {
+  align-items: flex-start;
+}
+.introduction-brief p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.introduction-copy h3,
+.preview-identity h3 {
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.introduction-brief p + p {
+  margin-top: 6px;
+}
+.introduction-brief small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.preview-goal {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 768px) {
+  .introduction-row {
+    flex-wrap: wrap;
+  }
+  .introduction-actions {
+    flex-basis: 100%;
+  }
+  .mentorship-brief {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .mentor-home .collaboration-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+
+/* Mentoring settings (Phase 1). Groups are separated by space, not rules. */
+.mentoring-settings {
+  display: grid;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+.mentoring-settings > p {
+  margin: 0;
+  text-wrap: pretty;
+}
+/* The heading and its intro are one block, so the group gap falls after
+   them, not between. */
+.mentoring-settings-head h2 {
+  margin: 0;
+}
+.mentoring-settings-head p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.mentoring-status {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-weight: 600;
+}
+.mentoring-group {
+  display: grid;
+  gap: var(--space-3);
+}
+.mentoring-group h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  text-wrap: balance;
+}
+.mentoring-group p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.mentoring-group form {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.mentoring-group .field,
+.mentoring-group .select-field {
+  width: min(100%, 320px);
+}
+/* Buttons sit at their own width at the group's start, not full width. */
+.mentoring-group > .btn,
+.mentoring-group > button {
+  justify-self: start;
+}
+.pause-confirm {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.mentoring-usage {
+  font-variant-numeric: tabular-nums;
+}
+.mentoring-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  width: 100%;
+}
+.mentoring-fields .field,
+.mentoring-fields .select-field {
+  width: auto;
+}
+.mentoring-fields input {
+  font-variant-numeric: tabular-nums;
+}
+.mentoring-formats {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+}
+.mentoring-formats legend {
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+/* Formats two to a row, each with its time beside its name. */
+.mentoring-format-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-1) var(--space-5);
+}
+.mentoring-format {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.mentoring-format input {
+  flex: none;
+  width: auto;
+  margin-top: var(--space-1);
+}
+.mentoring-format > span {
+  display: grid;
+  gap: var(--space-1);
+}
+.mentoring-format-effort {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mentoring-conflicts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+.mentoring-conflicts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mentoring-conflicts li > span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* Labels share one line (fields align at the top); the button sits level
+   with the boxes. */
+.mentoring-conflict-form {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+  width: 100%;
+}
+.mentoring-conflict-form > .btn,
+.mentoring-conflict-form > button {
+  align-self: end;
+}
+.mentoring-conflict-form .field,
+.mentoring-conflict-form .select-field {
+  width: auto;
+}
+.mentoring-guidelines {
+  width: 100%;
+}
+.mentoring-guidelines summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mentoring-guidelines h4 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+.mentoring-guidelines ul {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+}
+.mentoring-guidelines li {
+  text-wrap: pretty;
+}
+.mentoring-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.mentoring-banner p {
+  margin: 0;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.match-unavailable {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+.mentoring-alternatives {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.mentoring-alternatives h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+.mentoring-alternatives ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mentoring-alternatives li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mentoring-alternatives li > span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mentor-request-form,
+.mentor-requests-list,
+.mentor-request-answers {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+
+.mentor-request-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mentor-request-answers dt {
+  font-weight: 700;
+}
+
+.mentor-request-answers dd {
+  margin-inline-start: 0;
+  white-space: pre-wrap;
+}
+
+.mentor-request-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+.mentor-request-card .mentor-request-form {
+  margin-top: var(--space-4);
+}
+.request-commitment {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}
+/* What the founder will see, before the mentor sends a decline or referral. */
+.founder-preview {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.founder-preview h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.founder-preview p,
+.founder-preview blockquote {
+  margin: 0;
+  text-wrap: pretty;
+}
+.founder-preview blockquote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--line);
+}
+/* A prototype shortcut is its own group, apart from the real controls. */
+.mentor-request-card .prototype-acceptance {
+  margin-top: var(--space-4);
+}
+
+.mentor-request-form fieldset label {
+  display: block;
+}
+
+.mentor-request-form textarea {
+  width: 100%;
+}
+
+.mentor-session {
+  padding-block: 0.75rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.impact-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.impact-stats > div {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 0.5rem);
+}
+
+.impact-stats dd {
+  margin: 0.35rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.impact-stats meter {
+  display: block;
+  width: 100%;
+}
+
+@media print {
+  body:has(.mentor-certificate)
+    :is(.sidebar, .sidebar-backdrop, .topbar, .print-action, .skip-link) {
+    display: none;
+  }
+
+  .mentor-certificate {
+    margin: 0;
+    padding: 1.5rem;
+  }
+}
+
+/* Mentor Home: what founders see, and what is closed to them. */
+.mentor-live {
+  display: grid;
+  gap: var(--space-3);
+}
+/* The listing card follows requests or mentees on Home; keep the groups apart. */
+.mentor-home > :is(.card, .mentor-requests-list) + .mentor-live {
+  margin-top: var(--space-5);
+}
+.mentor-live h2 {
+  margin: 0;
+  text-wrap: balance;
+}
+.mentor-live p,
+.mentor-live li {
+  margin: 0;
+  text-wrap: pretty;
+}
+.mentor-live ol {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.review-scores {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.review-scores > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 20rem;
+}
+.review-scores dt {
+  color: var(--muted);
+}
+.review-scores dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mentor-live-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.mentor-live-facts > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.mentor-live-facts dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mentor-live-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+.mentor-closed-line {
+  margin: 0;
+  color: var(--warning-text);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.impact-stats dd.impact-detail {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* Calendar: Office Hours slots, their bookings and confirmations. */
+/* Calendar subscription: the link and its Copy button share a row; Reset
+   is a quieter action below, since it breaks the link already in use. */
+.calendar-feed-intro {
+  margin: var(--space-1) 0 var(--space-4);
+  max-width: 65ch;
+  text-wrap: pretty;
+}
+.calendar-feed .field {
+  gap: var(--space-2);
+}
+.calendar-feed .field-help {
+  margin: 0;
+}
+.calendar-feed-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.calendar-feed-row input {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.calendar-feed-copy {
+  flex: none;
+  min-width: 8.5rem;
+}
+.calendar-feed-copy.is-copied {
+  border-color: var(--accent-solid);
+  color: var(--green-dark);
+}
+.calendar-feed-reset {
+  margin-top: var(--space-2);
+}
+@media (max-width: 600px) {
+  .calendar-feed-row {
+    flex-direction: column;
+  }
+}
+/* Office Hours on Calendar: the open slots, then "Open another slot" (or the
+   form, before there are any). */
+.office-hours-intro {
+  margin: var(--space-1) 0 var(--space-3);
+}
+.office-hours-add {
+  margin-top: var(--space-3);
+}
+.office-slot {
+  display: grid;
+  gap: var(--space-2);
+}
+.office-slot h3 {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.office-slot p {
+  margin: 0;
+}
+.office-slot-bookings {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--green-dark);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.office-slot-confirm {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.office-slot-confirm p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* A closed mentorship room: why, and what to do instead. */
+.mentor-room-closed {
+  display: grid;
+  gap: var(--space-3);
+}
+.mentor-room-closed h2,
+.mentor-room-closed p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* Character-limited text fields: a live count that turns to a warning. */
+.limited-field .field-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.limited-field .field-help {
+  margin: 0;
+}
+.limited-field .field-count.over {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+.limited-field .field-error {
+  margin: 0;
+}
+/* Prices as rows: format, price, Save. Errors sit under the row. */
+.payment-price-form {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 12rem) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+}
+.payment-price-form + .payment-price-form {
+  border-top: 1px solid var(--line);
+}
+.payment-price-form label {
+  font-weight: 600;
+}
+.payment-price-form .btn {
+  justify-self: start;
+}
+.payment-price-form .field-error {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .payment-price-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .payment-price-form label {
+    grid-column: 1 / -1;
+  }
+}
+.payment-price-form .field-help,
+.payment-price-form .field-error {
+  margin: 0;
+}
+.payment-amount {
+  font-variant-numeric: tabular-nums;
+}
+.application-summary dd {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.application-summary dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Readiness plan P1: consecutive room forms (for example the prep upload and
+   the prep checklist) read as separate groups. */
+.mentor-request-form + .mentor-request-form {
+  margin-top: var(--space-5);
+}
+
+/* A request in good shape is shown neutrally, not as a warning. */
+.mentoring-banner.request-quality-good {
+  background: var(--green-soft);
+  color: var(--ink);
+}
+
+/* Mentees: a row waiting on the mentor names their step in body ink, so it
+   reads apart from rows waiting on the founder. */
+.mentee-turn {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Name, format and whose turn it is read as one tight block, and the card
+   ends where its last row does. */
+.mentee-identity h3,
+.mentee-identity p {
+  margin: 0;
+}
+.mentee-identity .mentee-turn,
+.mentee-identity p + p {
+  margin-top: var(--space-1);
+}
+.mentee-group h2 {
+  margin-bottom: var(--space-1);
+}
+.mentee-group .collaboration-row:last-child {
+  padding-bottom: 0;
+}
+/* Who, then the goal and progress, then the step button. */
+.mentee-group .collaboration-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+}
+.mentee-progress {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.mentee-progress p {
+  margin: 0;
+}
+.mentee-goal {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: pretty;
+}
+.mentee-step {
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+.mentee-progress .step-dots {
+  margin-top: var(--space-1);
+}
+@media (max-width: 760px) {
+  .mentee-group .collaboration-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .mentee-group .collaboration-row .btn {
+    justify-self: start;
+  }
+}
