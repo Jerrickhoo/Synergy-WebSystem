@@ -14,6 +14,11 @@ import { configuration } from "./config.js";
 import { readBody, inspectFile, inspectAvatar } from "./files.js";
 import { diskBlobs } from "./blobs.js";
 import { StorageConflict } from "./firestore-storage.js";
+import {
+  attemptEmail,
+  clientAddress,
+  createAttemptLimiter,
+} from "./rate-limit.js";
 
 // `storage` and `blobs` replace the local database and uploads folder on a
 // hosted deployment (server/firebase.js).
@@ -21,6 +26,7 @@ export function createApi({
   config = configuration(),
   file = config.file,
   authAttemptsPerMinute = 30,
+  authAttemptsPerEmailPerMinute = 10,
   storage,
   blobs = diskBlobs(resolve(dirname(file), "uploads")),
 } = {}) {
@@ -29,15 +35,7 @@ export function createApi({
     storage ? { ...config, storage } : config,
   );
   const operations = createOperations(config, () => workspace.health());
-  const attempts = new Map();
-  // Behind a proxy (Firebase Hosting) the socket address is the proxy's, so
-  // every visitor would share one sign-in rate limit.
-  const clientAddress = (req) =>
-    (config.trustProxy &&
-      String(req.headers["x-forwarded-for"] || "")
-        .split(",")[0]
-        .trim()) ||
-    req.socket.remoteAddress;
+  const allowAttempt = createAttemptLimiter();
   const handle = async function handle(req, res, next) {
     const url = new URL(req.url, "http://localhost");
     if (!url.pathname.startsWith("/api/")) return next?.();
@@ -243,20 +241,22 @@ export function createApi({
         url.pathname.startsWith("/api/account/") ||
         url.pathname.startsWith("/api/auth/")
       ) {
-        const key = `${clientAddress(req)}:${url.pathname}`;
-        const now = Date.now();
-        const recent = (attempts.get(key) || []).filter(
-          (time) => time > now - 60000,
-        );
-        if (recent.length >= authAttemptsPerMinute)
+        const email = attemptEmail(input);
+        const limits = [
+          [
+            `${clientAddress(req, config.clientIpHeader)}:${url.pathname}`,
+            authAttemptsPerMinute,
+          ],
+        ];
+        if (email)
+          limits.push([
+            `email:${email}:${url.pathname}`,
+            authAttemptsPerEmailPerMinute,
+          ]);
+        if (!allowAttempt(limits))
           return send(429, {
             error: "Too many sign-in attempts. Try again in a minute.",
           });
-        if (attempts.size > 10000)
-          for (const [storedKey, times] of attempts)
-            if (!times.some((time) => time > now - 60000))
-              attempts.delete(storedKey);
-        attempts.set(key, [...recent, now]);
         if (url.pathname === "/api/demo")
           return send(
             200,

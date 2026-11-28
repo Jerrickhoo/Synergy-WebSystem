@@ -58,8 +58,10 @@ export function configuration(env = process.env) {
       .filter(Boolean),
     maxFileBytes: 5 * 1024 * 1024,
     accountFileBytes: 50 * 1024 * 1024,
-    // Read the visitor's address from X-Forwarded-For (behind Render's proxy).
-    trustProxy: env.SYNERGY_TRUST_PROXY === "true",
+    // Behind a proxy: the request header that holds the visitor's address,
+    // for sign-in rate limits (server/rate-limit.js). cf-connecting-ip on
+    // Render, x-nf-client-connection-ip behind a Netlify proxy.
+    clientIpHeader: (env.SYNERGY_CLIENT_IP_HEADER || "").trim().toLowerCase(),
     // A Firebase service-account key (the whole JSON file) moves the workspace
     // and uploads to Firestore; see docs/operations/FIREBASE.md.
     firebaseServiceAccount: null,

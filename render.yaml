@@ -25,8 +25,10 @@ services:
       # settings → Service accounts → Generate new private key. Render asks.
       - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
-      - key: SYNERGY_TRUST_PROXY
-        value: "true"
+      # The visitor's address for sign-in rate limits. Cloudflare, in front of
+      # Render, overwrites this header with it.
+      - key: SYNERGY_CLIENT_IP_HEADER
+        value: cf-connecting-ip
       - key: SYNERGY_DEMO_MODE
         value: "false"
       # Founders verify their affiliation before sending or accepting
