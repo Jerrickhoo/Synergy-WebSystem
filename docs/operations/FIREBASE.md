@@ -29,7 +29,7 @@ Sign-in sessions are stored with the workspace as hashes of the token, so restar
 3. **Render.** In Render, choose New → Blueprint, then select the Synergy-WebSystem repository. Render reads [render.yaml](../../render.yaml) and asks for:
    - `FIREBASE_SERVICE_ACCOUNT`: paste the entire contents of the JSON file.
    - `BREVO_API_KEY`, `EMAIL_FROM` (a verified Brevo sender) and `GOOGLE_CLIENT_ID`.
-   - `SYNERGY_ADMIN_EMAILS`: optional, leave empty unless you need moderators.
+   - `SYNERGY_ADMIN_EMAILS`: the email of at least one password account that moderates. Founders need a moderator to approve their affiliation before they can send or accept requests, because verification is required and nobody can approve their own. The built-in founder test account starts verified.
 
    Render generates `BREVO_WEBHOOK_SECRET` itself.
 

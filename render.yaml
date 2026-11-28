@@ -29,22 +29,25 @@ services:
         value: "true"
       - key: SYNERGY_DEMO_MODE
         value: "false"
+      # Founders verify their affiliation before sending or accepting
+      # requests; a moderator (SYNERGY_ADMIN_EMAILS) approves each one.
       - key: SYNERGY_REQUIRE_VERIFICATION
         value: "true"
-      # TEMPORARY for demos: shows "Simulate approval" on a pending
-      # verification request, so anyone can verify themselves. Remove after.
+      # Off: nobody can approve their own verification request.
       - key: SYNERGY_SIMULATE_VERIFICATION
-        value: "true"
+        value: "false"
       # Adds the fictional showcase mentors and startups at start-up when
       # missing, so Matches is populated. They share the public password in
       # README.md.
       - key: SYNERGY_SHOWCASE_PROFILES
         value: "true"
       # Adds the test logins startup@gmail.com and mentor@gmail.com (password
-      # 123123123, see server/dev-accounts.js) at start-up. They never
-      # receive email. Remove before real users sign up.
+      # 123123123, see server/dev-accounts.js) at start-up, already verified.
+      # They never receive email.
       - key: SYNERGY_DEV_ACCOUNTS
         value: "true"
+      # Comma-separated emails of password accounts that moderate, including
+      # approving verification requests. Set in Render's Environment tab.
       - key: SYNERGY_ADMIN_EMAILS
         sync: false
       # Sign-in and mentorship email through Brevo. Render asks for the two
