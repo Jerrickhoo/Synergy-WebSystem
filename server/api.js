@@ -63,23 +63,6 @@ export function createApi({
         const health = operations.health();
         return send(health.ok ? 200 : 503, health);
       }
-      // The hosted scheduler's minute tick (email delivery and upkeep), run
-      // here so one server makes every change.
-      if (
-        req.method === "POST" &&
-        url.pathname === "/api/internal/maintenance"
-      ) {
-        if (
-          !config.maintenanceSecret ||
-          !equalSecret(
-            bearerToken(req.headers.authorization),
-            config.maintenanceSecret,
-          )
-        )
-          throw new WorkspaceError("Maintenance authentication required.", 403);
-        await api.runOperations();
-        return send(200, { ok: true });
-      }
       if (
         url.pathname === "/api/email/brevo-webhook" &&
         req.method === "POST"
@@ -409,13 +392,25 @@ export function createApi({
     }
   };
   // Local storage saves synchronously inside each workspace call. Hosted
-  // storage (Firestore) saves asynchronously, so there each request runs on
-  // its own: it starts from the latest saved data, and its reply is held until
-  // its changes are saved. A refused or failed save replaces the reply with an
-  // error, so nobody is told something was saved when it was not.
+  // storage (Firestore) saves asynchronously, so there each request and each
+  // minute tick runs on its own: it starts from the latest saved data, and a
+  // request's reply is held until its changes are saved. A refused or failed
+  // save replaces the reply with an error, so nobody is told something was
+  // saved when it was not.
   let queue = Promise.resolve();
-  const exclusive = (task) => {
-    const run = queue.then(task);
+  const inTurn = (task) => {
+    const run = queue.then(async () => {
+      try {
+        await workspace.storage.pull();
+        await task();
+        // Sign-in emails started meanwhile, then everything that changed.
+        await workspace.settle();
+        await workspace.storage.flush();
+      } catch (error) {
+        workspace.reload();
+        throw error;
+      }
+    });
     queue = run.catch(() => {});
     return run;
   };
@@ -427,13 +422,8 @@ export function createApi({
       return res;
     };
     try {
-      await workspace.storage.pull();
-      await handle(req, res, next);
-      // Sign-in emails started by this request, then everything it changed.
-      await workspace.settle();
-      await workspace.storage.flush();
+      await inTurn(() => handle(req, res, next));
     } catch (error) {
-      workspace.reload();
       const conflict = error instanceof StorageConflict;
       if (!conflict) {
         operations.invalidate();
@@ -459,14 +449,15 @@ export function createApi({
     if (!workspace.storage.remote) return handle(req, res, next);
     if (!new URL(req.url, "http://localhost").pathname.startsWith("/api/"))
       return next?.();
-    return exclusive(() => hosted(req, res, next));
+    return hosted(req, res, next);
   };
   api.close = () => workspace.close();
   api.runOperations = () => {
     operations.tick();
-    return workspace
-      .runMaintenance()
-      .catch((error) => logFailure("workspace_maintenance_failed", error));
+    const maintain = () => workspace.runMaintenance();
+    return (workspace.storage.remote ? inTurn(maintain) : maintain()).catch(
+      (error) => logFailure("workspace_maintenance_failed", error),
+    );
   };
   return api;
 }

@@ -18,9 +18,15 @@ const revisionKey = "meta:revision";
 // stages each commit. The API makes the round trips around every request:
 // pull() before it, flush() after it, in one transaction that is refused if
 // the stored revision moved on.
+//
+// `singleWriter`: this is the only server, so its cache is current and pull()
+// skips the Firestore read (Spark allows 50,000 reads a day, and the browser
+// polls often). Every flush still checks the stored revision, so a second
+// server, such as the old one during a deploy, is refused instead of
+// overwriting, and the refused side reloads.
 export async function openFirestoreStorage(
   firestore,
-  { collection = "records" } = {},
+  { collection = "records", singleWriter = false } = {},
 ) {
   const records = firestore.collection(collection);
   const revisionRef = records.doc(revisionKey);
@@ -76,6 +82,7 @@ export async function openFirestoreStorage(
     // Take whatever another server saved since this one last looked.
     async pull() {
       if (staged) await this.flush();
+      if (singleWriter && !stale) return;
       const stored = Number((await revisionRef.get()).get("value") || 0);
       if (stale || stored !== revisionOf(cached)) {
         cached = await readAll();

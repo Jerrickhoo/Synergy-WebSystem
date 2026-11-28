@@ -1,52 +1,7 @@
 {
-  "hosting": {
-    "public": "dist",
-    "predeploy": ["npm run build"],
-    "ignore": ["**/.*"],
-    "rewrites": [
-      {
-        "source": "/api/**",
-        "function": { "functionId": "api", "region": "asia-southeast1" }
-      }
-    ],
-    "headers": [
-      {
-        "source": "**",
-        "headers": [
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          {
-            "key": "Referrer-Policy",
-            "value": "strict-origin-when-cross-origin"
-          },
-          {
-            "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-          }
-        ]
-      },
-      {
-        "source": "/",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
-      },
-      {
-        "source": "**/*.html",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
-      }
-    ]
-  },
-  "functions": [
-    {
-      "source": "build/functions",
-      "codebase": "default",
-      "runtime": "nodejs24",
-      "predeploy": ["node scripts/build-functions.js"]
-    }
-  ],
   "firestore": { "rules": "firebase/firestore.rules" },
-  "storage": { "rules": "firebase/storage.rules" },
   "emulators": {
     "firestore": { "port": 8180 },
-    "storage": { "port": 9199 },
     "ui": { "enabled": false },
     "singleProjectMode": true
   }

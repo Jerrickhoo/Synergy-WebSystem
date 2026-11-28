@@ -1,51 +1,49 @@
-// Runs against the Firestore and Storage emulators: `npm run test:firebase`.
-// Skipped by `npm run test:unit`, which has no emulators.
+// Runs against the Firestore emulator: `npm run test:firebase`.
+// Skipped by `npm run test:unit`, which has no emulator.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createApi } from "../server/api.js";
 import { configuration } from "../server/config.js";
 import {
   openFirestoreStorage,
   StorageConflict,
 } from "../server/firestore-storage.js";
-import { bucketBlobs } from "../server/blobs.js";
+import { firestoreBlobs } from "../server/blobs.js";
 import { decode } from "../src/state/serialization.js";
 
 const emulated = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-const skip = emulated ? false : "needs the Firebase emulators";
-const projectId = "demo-synergy";
+const skip = emulated ? false : "needs the Firestore emulator";
 
-let firestore, bucket;
+let firestore;
 if (emulated) {
   const { initializeApp } = await import("firebase-admin/app");
   const { getFirestore } = await import("firebase-admin/firestore");
-  const { getStorage } = await import("firebase-admin/storage");
-  initializeApp({ projectId });
+  initializeApp({ projectId: "demo-synergy" });
   firestore = getFirestore();
-  bucket = getStorage().bucket(`${projectId}.appspot.com`);
 }
 
-const secret = "m".repeat(40);
-// A hosted API on its own Firestore collection, served over HTTP.
+// A hosted API on its own Firestore collections, served over HTTP, set up as
+// server/hosted.js does.
 async function hostedServer(t, collection) {
   const dir = mkdtempSync(join(tmpdir(), "synergy-firebase-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "unused.sqlite");
-  const storage = await openFirestoreStorage(firestore, { collection });
+  const storage = await openFirestoreStorage(firestore, {
+    collection,
+    singleWriter: true,
+  });
   const api = createApi({
     file,
-    config: configuration({
-      SYNERGY_DATA_FILE: file,
-      SYNERGY_MAINTENANCE_SECRET: secret,
-    }),
+    config: configuration({ SYNERGY_DATA_FILE: file }),
     storage,
-    blobs: bucketBlobs(bucket, `${collection}/`),
+    blobs: firestoreBlobs(firestore, { collection: `${collection}-uploads` }),
   });
+  await storage.flush();
   const server = createServer((req, res) =>
     api(req, res, () => {
       res.writeHead(404);
@@ -54,7 +52,7 @@ async function hostedServer(t, collection) {
   );
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   t.after(() => new Promise((done) => server.close(done)));
-  return { base: `http://127.0.0.1:${server.address().port}`, storage };
+  return { base: `http://127.0.0.1:${server.address().port}`, storage, api };
 }
 
 const signup = (base, email) =>
@@ -68,6 +66,8 @@ const signup = (base, email) =>
       password: "private-password",
     }),
   });
+const stored = async (collection) =>
+  (await openFirestoreStorage(firestore, { collection })).load();
 
 test(
   "Firestore keeps the workspace and sign-ins across server restarts",
@@ -79,7 +79,7 @@ test(
     assert.equal(created.status, 200);
     const { token } = decode(await created.text());
 
-    // A new instance, as after a cold start, starts from Firestore.
+    // A new server, as after Render wakes or redeploys, starts from Firestore.
     const second = await hostedServer(t, collection);
     const state = await fetch(`${second.base}/api/state`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -88,11 +88,7 @@ test(
     assert.equal(decode(await state.text()).state.accountName, "Alex Tester");
 
     // Only token hashes are stored.
-    const sessions = decode(
-      (await firestore.collection(collection).doc("meta:sessions").get()).get(
-        "value",
-      ),
-    );
+    const { sessions } = await stored(collection);
     assert.ok(Object.keys(sessions).length >= 1);
     assert.ok(!(token in sessions));
 
@@ -114,26 +110,31 @@ test(
 );
 
 test(
-  "parallel requests to one hosted server are all saved",
+  "parallel requests and the minute tick on one server are all saved",
   { skip },
   async (t) => {
     const collection = `records-${randomUUID()}`;
-    const { base } = await hostedServer(t, collection);
-    const results = await Promise.all(
-      Array.from({ length: 6 }, (_, index) =>
+    const { base, api, storage } = await hostedServer(t, collection);
+    const [ticked, ...results] = await Promise.all([
+      api.runOperations(),
+      ...Array.from({ length: 6 }, (_, index) =>
         signup(base, `person${index}@example.com`),
       ),
-    );
+      api.runOperations(),
+    ]);
+    assert.equal(ticked, undefined);
     assert.deepEqual(
-      results.map((result) => result.status),
+      results.slice(0, 6).map((result) => result.status),
       [200, 200, 200, 200, 200, 200],
     );
-    const fresh = await openFirestoreStorage(firestore, { collection });
-    const emails = Object.values(fresh.load().accounts).map(
+    const saved = await stored(collection);
+    const emails = Object.values(saved.accounts).map(
       (account) => account.email,
     );
     for (let index = 0; index < 6; index++)
       assert.ok(emails.includes(`person${index}@example.com`));
+    // Nothing the server holds is missing from Firestore.
+    assert.equal(saved.revision, storage.revision());
   },
 );
 
@@ -142,8 +143,9 @@ test(
   { skip },
   async () => {
     const collection = `records-${randomUUID()}`;
-    const ahead = await openFirestoreStorage(firestore, { collection });
-    const behind = await openFirestoreStorage(firestore, { collection });
+    const options = { collection, singleWriter: true };
+    const ahead = await openFirestoreStorage(firestore, options);
+    const behind = await openFirestoreStorage(firestore, options);
     const snapshot = (note) => ({
       version: 1,
       revision: 1,
@@ -161,25 +163,56 @@ test(
   },
 );
 
-test("the maintenance endpoint needs its secret", { skip }, async (t) => {
-  const { base } = await hostedServer(t, `records-${randomUUID()}`);
-  const call = (authorization) =>
-    fetch(`${base}/api/internal/maintenance`, {
-      method: "POST",
-      headers: authorization ? { authorization } : {},
-    });
-  assert.equal((await call()).status, 403);
-  assert.equal((await call(`Bearer ${"x".repeat(40)}`)).status, 403);
-  assert.equal((await call(`Bearer ${secret}`)).status, 200);
-});
+test(
+  "during a deploy overlap the newer server gets one 409, then continues",
+  { skip },
+  async (t) => {
+    const collection = `records-${randomUUID()}`;
+    const current = await hostedServer(t, collection);
+    // The old server, still running, saves first.
+    const old = await hostedServer(t, collection);
+    assert.equal((await signup(old.base, "old@example.com")).status, 200);
 
-// The emulator ignores the ifGenerationMatch: 0 precondition that stops a
-// write replacing an existing file, so only Cloud Storage itself enforces it.
-test("Cloud Storage stores, serves and removes uploads", { skip }, async () => {
-  const blobs = bucketBlobs(bucket, `test-${randomUUID()}/`);
-  const id = randomUUID();
-  await blobs.write(id, Buffer.from("evidence"));
-  assert.equal((await blobs.read(id)).toString(), "evidence");
-  await blobs.remove(id);
-  await assert.rejects(blobs.read(id));
-});
+    const refused = await signup(current.base, "new@example.com");
+    assert.equal(refused.status, 409);
+    assert.match(decode(await refused.text()).error, /try again/);
+    assert.equal((await signup(current.base, "new@example.com")).status, 200);
+    const emails = Object.values((await stored(collection)).accounts).map(
+      (account) => account.email,
+    );
+    assert.ok(emails.includes("old@example.com"));
+    assert.ok(emails.includes("new@example.com"));
+  },
+);
+
+test(
+  "Firestore uploads round-trip large files and never replace one",
+  { skip },
+  async () => {
+    const collection = `uploads-${randomUUID()}`;
+    const blobs = firestoreBlobs(firestore, { collection });
+    const small = randomUUID();
+    await blobs.write(small, Buffer.from("evidence"));
+    assert.equal((await blobs.read(small)).toString(), "evidence");
+    await assert.rejects(blobs.write(small, Buffer.from("replaced")));
+
+    // Larger than one document holds: stored in pieces.
+    const large = randomUUID();
+    const bytes = randomBytes(2.5 * 1024 * 1024);
+    await blobs.write(large, bytes);
+    const pieces = (
+      await firestore.collection(collection).doc(large).get()
+    ).get("pieces");
+    assert.equal(pieces, 3);
+    // A fresh store has no cache, so this reads Firestore.
+    const fresh = firestoreBlobs(firestore, { collection });
+    assert.ok((await fresh.read(large)).equals(bytes));
+
+    await fresh.remove(large);
+    await assert.rejects(fresh.read(large));
+    assert.equal(
+      (await firestore.collection(collection).doc(`${large}.0`).get()).exists,
+      false,
+    );
+  },
+);

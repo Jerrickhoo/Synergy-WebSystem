@@ -2,6 +2,8 @@ import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
 import { createApi } from "./api.js";
+import { configuration } from "./config.js";
+import { createHostedApi } from "./hosted.js";
 
 const root = resolve("dist");
 const types = {
@@ -10,9 +12,18 @@ const types = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
 };
-const api = createApi();
+const config = configuration();
+// With a Firebase key the workspace lives in Firestore; otherwise in the local
+// SQLite file.
+const api = config.firebaseServiceAccount
+  ? await createHostedApi(config)
+  : createApi({ config });
 const operationsTimer = setInterval(() => {
   api.runOperations();
 }, 60000);

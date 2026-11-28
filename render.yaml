@@ -1,14 +1,16 @@
 services:
   - type: web
-    name: synergy-prototype-api
+    name: synergy-websystem
     runtime: node
-    # Free plan: no card needed, but no persistent disk (accounts and uploads
-    # reset on every deploy or restart) and the service sleeps when idle.
-    # For lasting data, use a paid plan, add a 1 GB disk mounted at /var/data
-    # and set SYNERGY_DATA_FILE to /var/data/synergy.sqlite.
+    # One free service serves both the site (dist/) and the API. The free plan
+    # has no lasting disk, so the workspace and uploads live in Firestore
+    # (FIREBASE_SERVICE_ACCOUNT). It sleeps after 15 idle minutes; the next
+    # visit wakes it in about a minute.
     plan: free
     region: singapore
+    # Keep one: the server is the only Firestore writer (server/hosted.js).
     numInstances: 1
+    branch: main
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
@@ -19,8 +21,12 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: SYNERGY_DATA_FILE
-        value: .data/synergy.sqlite
+      # The whole service-account JSON file from Firebase console → Project
+      # settings → Service accounts → Generate new private key. Render asks.
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: SYNERGY_TRUST_PROXY
+        value: "true"
       - key: SYNERGY_DEMO_MODE
         value: "false"
       - key: SYNERGY_REQUIRE_VERIFICATION
@@ -29,24 +35,22 @@ services:
       # verification request, so anyone can verify themselves. Remove after.
       - key: SYNERGY_SIMULATE_VERIFICATION
         value: "true"
-      # Adds the fictional showcase mentors and startups at every start-up, so
-      # Matches is populated even though the free plan starts from an empty
-      # database. They share the public password in README.md.
+      # Adds the fictional showcase mentors and startups at start-up when
+      # missing, so Matches is populated. They share the public password in
+      # README.md.
       - key: SYNERGY_SHOWCASE_PROFILES
         value: "true"
       # Adds the test logins startup@gmail.com and mentor@gmail.com (password
-      # 123123123, see server/dev-accounts.js) at every start-up. They never
+      # 123123123, see server/dev-accounts.js) at start-up. They never
       # receive email. Remove before real users sign up.
       - key: SYNERGY_DEV_ACCOUNTS
         value: "true"
-      - key: SYNERGY_ALLOWED_ORIGINS
-        value: https://synergy-prototype.netlify.app
       - key: SYNERGY_ADMIN_EMAILS
         sync: false
       # Sign-in and mentorship email through Brevo. Render asks for the two
       # sync: false values when the Blueprint is created; EMAIL_FROM must be a
       # verified Brevo sender. Copy the generated webhook secret into the
-      # Brevo webhook's bearer token (docs/operations/DEPLOYMENT.md).
+      # Brevo webhook's bearer token (docs/operations/FIREBASE.md).
       - key: EMAIL_PROVIDER
         value: brevo
       - key: BREVO_API_KEY
@@ -56,8 +60,8 @@ services:
       - key: BREVO_WEBHOOK_SECRET
         generateValue: true
       - key: SYNERGY_PUBLIC_URL
-        value: https://synergy-prototype.netlify.app
+        value: https://synergy-websystem.onrender.com
       # Google Calendar and Tasks sync on Home: the OAuth client ID from
-      # Google Cloud (docs/operations/DEPLOYMENT.md). Render asks for it.
+      # Google Cloud. Render asks for it.
       - key: GOOGLE_CLIENT_ID
         sync: false

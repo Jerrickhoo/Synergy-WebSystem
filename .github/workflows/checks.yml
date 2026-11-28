@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # The Firestore and Storage emulators run on Java.
+      # The Firestore emulator runs on Java.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,7 +23,6 @@ jobs:
       - run: npm run test:unit
       - run: npm run test:firebase
       - run: npm run build
-      - run: npm run build:functions
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
