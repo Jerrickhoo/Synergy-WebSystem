@@ -17,9 +17,11 @@ export function accountControls({
   disconnectMentorship,
   closeMentorship,
 }) {
+  // Session keys are token hashes, which also serve as the public session id.
   const revoke = (id, keep) => {
-    for (const [token, session] of sessions)
-      if (session.id === id && token !== keep) sessions.delete(token);
+    const kept = keep && sessions.key(keep);
+    for (const [key, session] of sessions.list())
+      if (session.id === id && key !== kept) sessions.remove(key);
   };
   async function password(token, value) {
     const account = authenticate(token);
@@ -81,14 +83,15 @@ export function accountControls({
           id,
           name: getDb().accounts[id]?.state.accountName || "Deleted account",
         })),
-        sessions: [...sessions]
+        sessions: sessions
+          .list()
           .filter(
             ([, session]) =>
               session.id === account.id && session.expires > Date.now(),
           )
           .map(([key, session]) => ({
-            id: hash(key),
-            current: key === token,
+            id: key,
+            current: key === sessions.key(token),
             createdAt: session.createdAt,
             expiresAt: session.expires,
           })),
@@ -134,13 +137,18 @@ export function accountControls({
       const account = authenticate(token);
       if (id === "others") revoke(account.id, token);
       else {
-        const entry = [...sessions].find(
-          ([key, session]) =>
-            session.id === account.id && hash(key) === id && key !== token,
-        );
+        const entry = sessions
+          .list()
+          .find(
+            ([key, session]) =>
+              session.id === account.id &&
+              key === id &&
+              key !== sessions.key(token),
+          );
         if (!entry) fail("That session is no longer available.", 404);
-        sessions.delete(entry[0]);
+        sessions.remove(entry[0]);
       }
+      save();
       return { ok: true };
     },
     export(token) {
@@ -287,8 +295,8 @@ export function accountControls({
           rooms: retainedRooms,
         },
       });
-      save();
       revoke(account.id);
+      save();
       return { ok: true };
     },
   };

@@ -121,7 +121,7 @@ Matching uses Unicode-aware word coverage and separately recorded algorithm and 
 
 Set `SYNERGY_ADMIN_EMAILS` to allow specific local password accounts to moderate. Moderation supports reports, disputes, account suspension, affiliation review, proposed vocabulary, reusable engagement templates and versioned matching weights. Role-preview accounts receive no moderator privileges. Decisions are audited.
 
-See [DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) for hosting, backups and recovery. `npm run benchmark` runs a disposable synthetic local concurrency check.
+This repository deploys to Firebase (Hosting, Cloud Functions, Firestore and Cloud Storage); see [FIREBASE.md](docs/operations/FIREBASE.md). [DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) covers local runs, backups and recovery. `npm run benchmark` runs a disposable synthetic local concurrency check.
 
 ## Checks
 

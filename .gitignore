@@ -11,3 +11,6 @@ output/
 .env.*
 !.env.example
 .netlify/
+build/
+.firebase/
+*-debug.log

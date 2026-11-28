@@ -45,6 +45,12 @@ export async function inspectAvatar(value) {
 }
 
 export async function readBody(req, limit) {
+  // Cloud Functions reads the body before the handler runs and keeps it here.
+  if (Buffer.isBuffer(req.rawBody)) {
+    if (req.rawBody.length > limit)
+      throw new WorkspaceError("This file or submission is too large.", 413);
+    return req.rawBody;
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {

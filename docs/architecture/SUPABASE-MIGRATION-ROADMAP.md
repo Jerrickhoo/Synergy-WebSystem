@@ -1,3 +1,5 @@
+> Not pursued in Synergy-WebSystem, which moved to Firebase instead. See [Firebase deployment](../operations/FIREBASE.md).
+>
 > Proposed architecture plan, separate from delivered UX polish. The inventory below is its planning snapshot; see the [current README](../../README.md) for implemented local prototype behavior.
 
 # Synergy: Supabase Migration and API Implementation Roadmap

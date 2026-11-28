@@ -2,8 +2,7 @@ import { bearerToken, equalSecret } from "./secrets.js";
 import { describeDevice } from "./auth-email.js";
 import { mentorEmailKinds } from "../src/data/mentor-email.js";
 import { createOperations, logFailure } from "./operations.js";
-import { resolve, dirname, join } from "node:path";
-import { mkdirSync, writeFileSync, unlinkSync, readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   createWorkspace,
@@ -13,17 +12,33 @@ import {
 import { encode } from "../src/state/serialization.js";
 import { configuration } from "./config.js";
 import { readBody, inspectFile, inspectAvatar } from "./files.js";
+import { diskBlobs } from "./blobs.js";
+import { StorageConflict } from "./firestore-storage.js";
 
+// `storage` and `blobs` replace the local database and uploads folder on a
+// hosted deployment (server/firebase.js).
 export function createApi({
   config = configuration(),
   file = config.file,
   authAttemptsPerMinute = 30,
+  storage,
+  blobs = diskBlobs(resolve(dirname(file), "uploads")),
 } = {}) {
-  const workspace = createWorkspace(file, config);
+  const workspace = createWorkspace(
+    file,
+    storage ? { ...config, storage } : config,
+  );
   const operations = createOperations(config, () => workspace.health());
-  const uploads = resolve(dirname(file), "uploads");
   const attempts = new Map();
-  const api = async function api(req, res, next) {
+  // Behind a proxy (Firebase Hosting) the socket address is the proxy's, so
+  // every visitor would share one sign-in rate limit.
+  const clientAddress = (req) =>
+    (config.trustProxy &&
+      String(req.headers["x-forwarded-for"] || "")
+        .split(",")[0]
+        .trim()) ||
+    req.socket.remoteAddress;
+  const handle = async function handle(req, res, next) {
     const url = new URL(req.url, "http://localhost");
     if (!url.pathname.startsWith("/api/")) return next?.();
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -47,6 +62,23 @@ export function createApi({
       if (req.method === "GET" && url.pathname === "/api/health") {
         const health = operations.health();
         return send(health.ok ? 200 : 503, health);
+      }
+      // The hosted scheduler's minute tick (email delivery and upkeep), run
+      // here so one server makes every change.
+      if (
+        req.method === "POST" &&
+        url.pathname === "/api/internal/maintenance"
+      ) {
+        if (
+          !config.maintenanceSecret ||
+          !equalSecret(
+            bearerToken(req.headers.authorization),
+            config.maintenanceSecret,
+          )
+        )
+          throw new WorkspaceError("Maintenance authentication required.", 403);
+        await api.runOperations();
+        return send(200, { ok: true });
       }
       if (
         url.pathname === "/api/email/brevo-webhook" &&
@@ -116,7 +148,7 @@ export function createApi({
         const metadata = workspace.avatarFor(token, avatarRoute[1]);
         let bytes;
         try {
-          bytes = readFileSync(join(uploads, metadata.id));
+          bytes = await blobs.read(metadata.id);
         } catch {
           throw new WorkspaceError("Profile photo unavailable.", 404);
         }
@@ -128,7 +160,7 @@ export function createApi({
         const metadata = workspace.fileFor(token, fileRoute[1]);
         let bytes;
         try {
-          bytes = readFileSync(join(uploads, metadata.id));
+          bytes = await blobs.read(metadata.id);
         } catch {
           throw new WorkspaceError(
             "File unavailable on the server. Please ask your partner to upload it again.",
@@ -194,14 +226,12 @@ export function createApi({
         }
         const metadata = { id: randomUUID(), ...inspectFile(name, bytes) };
         workspace.authorizeUpload(token, input, bytes.length);
-        mkdirSync(uploads, { recursive: true });
-        const destination = join(uploads, metadata.id);
-        writeFileSync(destination, bytes, { flag: "wx", mode: 0o600 });
+        await blobs.write(metadata.id, bytes);
         try {
           return send(200, workspace.attachFile(token, input, metadata));
         } catch (error) {
           try {
-            unlinkSync(destination);
+            await blobs.remove(metadata.id);
           } catch {
             /* Keep original error. */
           }
@@ -230,7 +260,7 @@ export function createApi({
         url.pathname.startsWith("/api/account/") ||
         url.pathname.startsWith("/api/auth/")
       ) {
-        const key = `${req.socket.remoteAddress}:${url.pathname}`;
+        const key = `${clientAddress(req)}:${url.pathname}`;
         const now = Date.now();
         const recent = (attempts.get(key) || []).filter(
           (time) => time > now - 60000,
@@ -327,13 +357,12 @@ export function createApi({
           input,
           photos.reduce((sum, photo) => sum + photo.bytes.length, 0),
         );
-        mkdirSync(uploads, { recursive: true });
         const avatars = {};
         const written = [];
-        const discard = (keep) => {
+        const discard = async (keep) => {
           for (const metadata of written)
             try {
-              if (!keep(metadata)) unlinkSync(join(uploads, metadata.id));
+              if (!keep(metadata)) await blobs.remove(metadata.id);
             } catch {
               /* Preserve the original outcome. */
             }
@@ -347,20 +376,17 @@ export function createApi({
               size: bytes.length,
               field,
             };
-            writeFileSync(join(uploads, metadata.id), bytes, {
-              flag: "wx",
-              mode: 0o600,
-            });
+            await blobs.write(metadata.id, bytes);
             written.push(metadata);
             avatars[field] = metadata;
           }
           const result = workspace.saveProfile(token, input, avatars);
-          if (result.state.formErrors) discard(() => false);
+          if (result.state.formErrors) await discard(() => false);
           return send(200, result);
         } catch (error) {
           // A response/notification write can fail after the profile commit.
           // Keep bytes when the committed profile already references them.
-          discard((metadata) => workspace.avatarStored(metadata.id));
+          await discard((metadata) => workspace.avatarStored(metadata.id));
           throw error;
         }
       }
@@ -381,6 +407,59 @@ export function createApi({
         ...(error instanceof WorkspaceError ? error.data : undefined),
       });
     }
+  };
+  // Local storage saves synchronously inside each workspace call. Hosted
+  // storage (Firestore) saves asynchronously, so there each request runs on
+  // its own: it starts from the latest saved data, and its reply is held until
+  // its changes are saved. A refused or failed save replaces the reply with an
+  // error, so nobody is told something was saved when it was not.
+  let queue = Promise.resolve();
+  const exclusive = (task) => {
+    const run = queue.then(task);
+    queue = run.catch(() => {});
+    return run;
+  };
+  async function hosted(req, res, next) {
+    const end = res.end.bind(res);
+    let reply = null;
+    res.end = (...args) => {
+      reply = args;
+      return res;
+    };
+    try {
+      await workspace.storage.pull();
+      await handle(req, res, next);
+      // Sign-in emails started by this request, then everything it changed.
+      await workspace.settle();
+      await workspace.storage.flush();
+    } catch (error) {
+      workspace.reload();
+      const conflict = error instanceof StorageConflict;
+      if (!conflict) {
+        operations.invalidate();
+        logFailure("workspace_save_failed", error);
+      }
+      res.removeHeader("Content-Disposition");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.statusCode = conflict ? 409 : 503;
+      reply = [
+        encode({
+          error: conflict
+            ? "Someone else saved at the same moment. Please try again."
+            : "Could not save the workspace. Please try again.",
+        }),
+      ];
+    } finally {
+      res.end = end;
+      if (reply) end(...reply);
+    }
+  }
+  const api = async function api(req, res, next) {
+    if (!workspace.storage.remote) return handle(req, res, next);
+    if (!new URL(req.url, "http://localhost").pathname.startsWith("/api/"))
+      return next?.();
+    return exclusive(() => hosted(req, res, next));
   };
   api.close = () => workspace.close();
   api.runOperations = () => {

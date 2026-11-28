@@ -466,13 +466,33 @@ export function scoreProfile(
 
 export function createWorkspace(file, options = {}) {
   const now = () => options.now?.() ?? Date.now();
-  const storage = createStorage(file);
+  // A hosted deployment passes its own storage (see server/firestore-storage.js).
+  const storage = options.storage || createStorage(file);
   let db = storage.load();
   if (db.version !== 1 || !db.accounts)
     throw new Error(
       "Unsupported workspace database. Existing data was not changed.",
     );
-  const sessions = new Map();
+  // Sign-in sessions are saved with the workspace, keyed by a hash of the
+  // token, so a restart or a new server instance keeps people signed in and
+  // the stored data never holds a usable token.
+  const sessions = {
+    key: (token) => hash(token),
+    get: (token) =>
+      typeof token === "string" && token
+        ? db.sessions?.[hash(token)]
+        : undefined,
+    list: () => Object.entries(db.sessions || {}),
+    open(token, session) {
+      (db.sessions ||= {})[hash(token)] = session;
+    },
+    remove(key) {
+      if (db.sessions) delete db.sessions[key];
+    },
+  };
+  // Work started during a request that finishes after it (sign-in email
+  // delivery). Hosted servers wait for it before replying; see settle().
+  const background = new Set();
   // Sign-in emails (verification, password reset, sign-in alerts) need a real
   // provider; with the stub nobody is asked to verify.
   const emailAuth = options.emailProvider === "brevo" && !options.demoMode;
@@ -496,6 +516,14 @@ export function createWorkspace(file, options = {}) {
     db = fresh;
     committed = clone(db);
     return true;
+  }
+  // Drop unsaved changes and take what storage holds, after a hosted save was
+  // refused because another server saved first.
+  function reload() {
+    const fresh = storage.load();
+    fresh.files ||= {};
+    db = fresh;
+    committed = clone(db);
   }
   const save = () => {
     try {
@@ -1576,7 +1604,8 @@ export function createWorkspace(file, options = {}) {
   function authenticate(token) {
     const session = sessions.get(token);
     if (!session || session.expires < Date.now()) {
-      sessions.delete(token);
+      // An expired entry goes with the next save.
+      if (session) sessions.remove(sessions.key(token));
       fail("Please sign in to continue.", 401);
     }
     const account = db.accounts[session.id];
@@ -1594,13 +1623,14 @@ export function createWorkspace(file, options = {}) {
         403,
       );
     const token = randomBytes(32).toString("hex");
-    for (const [key, session] of sessions)
-      if (session.expires <= Date.now()) sessions.delete(key);
-    sessions.set(token, {
+    for (const [key, session] of sessions.list())
+      if (session.expires <= Date.now()) sessions.remove(key);
+    sessions.open(token, {
       createdAt: Date.now(),
       id: account.id,
       expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
     });
+    save();
     return { ...response(account), token };
   }
   // `context.device` describes the browser for the sign-in alert.
@@ -3550,8 +3580,12 @@ export function createWorkspace(file, options = {}) {
   // Start delivering a just-queued sign-in email without waiting for the
   // minute timer. The request never waits on, or fails because of, Brevo.
   function deliverSoon() {
-    if (brevoSender)
-      deliver().catch((error) => logFailure("email_delivery_failed", error));
+    if (!brevoSender) return;
+    const run = deliver().catch((error) =>
+      logFailure("email_delivery_failed", error),
+    );
+    background.add(run);
+    run.finally(() => background.delete(run));
   }
   // A link email is checked twice around the slow password hash; the same
   // message covers a forged, replaced, used or expired link.
@@ -3678,8 +3712,8 @@ export function createWorkspace(file, options = {}) {
         account.emailVerifiedAt = new Date(now()).toISOString();
         delete account.emailVerification;
       }
-      for (const [key, session] of sessions)
-        if (session.id === account.id) sessions.delete(key);
+      for (const [key, session] of sessions.list())
+        if (session.id === account.id) sessions.remove(key);
       save();
       return openSession(account);
     },
@@ -3709,6 +3743,12 @@ export function createWorkspace(file, options = {}) {
   return {
     health: () => storage.health(),
     refresh,
+    reload,
+    storage,
+    // Resolves once work started by earlier requests has finished.
+    settle: async () => {
+      while (background.size) await Promise.all([...background]);
+    },
     paymentWebhook(body, signature) {
       try {
         const result = payments.webhook(body, signature);
@@ -3872,7 +3912,11 @@ export function createWorkspace(file, options = {}) {
         return { unchanged: true, revision: db.revision, refreshKey };
       return response(account, currentRole);
     },
-    logout: (token) => sessions.delete(token),
+    logout(token) {
+      if (!sessions.get(token)) return;
+      sessions.remove(sessions.key(token));
+      save();
+    },
     authorizeUpload(token, input, size = 0) {
       const account = authenticate(token);
       requireVerifiedEmail(account);

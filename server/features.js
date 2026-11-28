@@ -1980,8 +1980,8 @@ export function createFeatures({
         if (!["suspend", "restore"].includes(decision))
           fail("Choose suspend or restore.");
         target.suspended = decision === "suspend";
-        for (const [key, session] of sessions)
-          if (session.id === id) sessions.delete(key);
+        for (const [key, session] of sessions.list())
+          if (session.id === id) sessions.remove(key);
       } else fail("Choose a moderation queue.");
       (db().moderationAudit ||= []).push({
         id: randomUUID(),

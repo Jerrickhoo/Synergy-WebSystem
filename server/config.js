@@ -58,7 +58,16 @@ export function configuration(env = process.env) {
       .filter(Boolean),
     maxFileBytes: 5 * 1024 * 1024,
     accountFileBytes: 50 * 1024 * 1024,
+    // Bearer secret for the hosted scheduler's POST /api/internal/maintenance.
+    // Unset, the endpoint refuses every call.
+    maintenanceSecret: env.SYNERGY_MAINTENANCE_SECRET || "",
+    // Read the visitor's address from X-Forwarded-For (behind Firebase Hosting).
+    trustProxy: env.SYNERGY_TRUST_PROXY === "true",
   };
+  if (config.maintenanceSecret && config.maintenanceSecret.length < 32)
+    throw new Error(
+      "SYNERGY_MAINTENANCE_SECRET must be at least 32 characters.",
+    );
   if (
     !Number.isFinite(config.backupIntervalHours) ||
     config.backupIntervalHours < 1

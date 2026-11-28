@@ -379,12 +379,14 @@ test("account export excludes credentials, session revocation is isolated, and d
 test("SQLite transactions preserve history, reject competing stale writers and support verified portable backups", (t) => {
   const { w, file, dir, a, b, act, pair } = fixture(t, true);
   const id = pair();
+  // Sessions are saved with the workspace, so the second server opened after
+  // this sign-in already knows the token.
+  const staleUser = w.login({
+    email: "alex@example.com",
+    password: "private-password",
+  });
   const stale = createWorkspace(file);
   try {
-    const staleUser = stale.login({
-      email: "alex@example.com",
-      password: "private-password",
-    });
     act(a, {
       form: "chat-form",
       activeRoomId: id,

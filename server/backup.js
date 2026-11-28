@@ -10,6 +10,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { encode, decode } from "../src/state/serialization.js";
 import { readWorkspaceSnapshot } from "./storage.js";
+// A static import: a top-level await would stop Cloud Functions loading the
+// server, which imports this module through operations.js.
+import { configuration } from "./config.js";
 const checksum = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export function backupWorkspace(file, targetRoot) {
   const source = resolve(file),
@@ -84,7 +87,6 @@ if (
     verifyBackup(process.argv[3]);
     console.log("Backup verified.");
   } else {
-    const { configuration } = await import("./config.js");
     const file = configuration().file;
     if (!existsSync(file)) throw new Error("No workspace database exists yet.");
     console.log(
