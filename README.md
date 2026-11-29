@@ -27,7 +27,7 @@ This serves the app and local API at http://localhost:4173. `npm run preview` al
 ### Five-minute founder walkthrough
 
 1. Choose **Founder** and sign in with any email and password. Select **Explore with a sample startup**. Open **David Park** from Home or find him in **Matches**.
-2. Choose **Single Session**. Describe the problem (“Students leave our budgeting app during onboarding”), what you tried (“We interviewed twelve teams and shortened the first form”), and the question (“Which experiment should we run next?”). Select **Send mentorship request**. Open David Park's profile again and select **Simulate acceptance** in the **Prototype only** box under “Mentorship request sent”. The mentorship room opens. The same button is also on **Requests**.
+2. Choose **Single Session**. Describe the problem (“Students leave our budgeting app during onboarding”), what you tried (“We interviewed twelve teams and shortened the first form”), and the question (“Which experiment should we run next?”). Select **Send mentorship request**. Open David Park's profile again, select **Request sent**, then **Simulate acceptance** in the **Prototype only** box under “Mentorship request sent”. The mentorship room opens. The same button is also on **Requests**.
 3. In the Mentorship room, add a short note in **Session prep** and select **Share preparation**. Refresh the page and check that the note is still there. To continue, select **Simulate mentor confirming the goal**, then pick a time in **Schedule**.
 4. Select **Simulate the session taking place**. Submit the **Founder follow-up**, then select **Write review** and submit it. The fictional mentor reviews back, both reviews are released and the room reaches **Reviewed**.
 

@@ -1105,6 +1105,8 @@ async function requestAndSimulateAcceptance(page, request, format) {
     request,
     format,
   );
+  const action = page.locator(".match-action-open");
+  await expect(action).toHaveText("Request mentorship");
   await openRequest(page);
   await page
     .getByLabel("What's the problem?")
@@ -1118,8 +1120,10 @@ async function requestAndSimulateAcceptance(page, request, format) {
   await selectValue(page.getByLabel("Which format do you prefer?"), format);
   await page.getByRole("button", { name: "Send mentorship request" }).click();
   await expect(page).toHaveURL(/#\/waiting/);
-  // Back on the mentor's profile, the founder can simulate acceptance there.
+  // Back on the mentor's profile, the button says the request is pending and
+  // opens it, where the founder can simulate acceptance.
   await page.goto(profile);
+  await expect(action).toHaveText("Request sent");
   await openRequest(page);
   await expect(
     page.getByRole("heading", { name: "Mentorship request sent" }),

@@ -396,7 +396,7 @@ function MatchDetail() {
                     aria-haspopup="dialog"
                     onClick={openAction}
                   >
-                    {requestForm
+                    {requestForm && !interested
                       ? "Request mentorship"
                       : incoming
                         ? "Respond to request"
