@@ -16,7 +16,8 @@ export async function createHostedApi(config) {
   // One Render instance is the only writer (render.yaml: numInstances 1).
   const storage = await openFirestoreStorage(firestore, { singleWriter: true });
   const api = createApi({ config, storage, blobs: firestoreBlobs(firestore) });
-  // Save anything added while starting (showcase and test accounts).
+  // Save anything changed while starting (test accounts added, retired
+  // showcase accounts deleted).
   await storage.flush();
   console.log(`Workspace storage: Firestore (${key.project_id}).`);
   return api;

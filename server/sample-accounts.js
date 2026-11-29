@@ -3,8 +3,8 @@
 // through /api/sample-accounts (create, read, update, delete). DummyJSON
 // supplies names, job titles, departments and universities; Synergy's own
 // fields (industry, stage, needs, offers) are derived from them so the
-// accounts match like any other profile. Like showcase accounts they are
-// tagged `showcase: true`: they never receive email and cannot sign in.
+// accounts match like any other profile. They never receive email, cannot
+// sign in, and accept requests on their own through Simulate acceptance.
 import { randomBytes, randomUUID } from "node:crypto";
 import { defaultPreferences } from "./features.js";
 import { mentorConfig, mentorDefaults } from "../src/data/mentor-rules.js";
@@ -211,7 +211,6 @@ export function sampleAccount(user, role, at = Date.now()) {
     });
   return {
     id,
-    showcase: true,
     sample: { source: "dummyjson", sourceId: user.id, role, createdAt: stamp },
     email,
     // Random, unusable credentials: sample accounts can't be signed in to.

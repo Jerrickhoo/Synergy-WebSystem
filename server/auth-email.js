@@ -67,7 +67,7 @@ export function authEmailAllowed(account, kind) {
   return Boolean(
     account?.email &&
     !account.demo &&
-    !account.showcase &&
+    !account.sample &&
     !account.devAccount &&
     !account.deletedAt &&
     !account.suspended &&

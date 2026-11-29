@@ -138,7 +138,6 @@ import {
   sampleOfficeBooking,
   seedDemoImpact,
 } from "./demo-directory.js";
-import { seedShowcase } from "./showcase.js";
 import { seedDevAccounts } from "./dev-accounts.js";
 import {
   applySampleEdit,
@@ -759,7 +758,6 @@ export function createWorkspace(file, options = {}) {
     }
     if (seedDemoImpact(db.accounts) || samplesChanged) save();
   }
-  if (options.showcaseProfiles && seedShowcase(db.accounts, now())) save();
   if (options.devAccounts && seedDevAccounts(db.accounts, now())) save();
   // With SYNERGY_DEV_ACCOUNTS off, dev accounts already saved stay in the
   // data but cannot sign in, keep a session or appear in Matches, since their
@@ -1359,13 +1357,13 @@ export function createWorkspace(file, options = {}) {
   }
   // Whether `other` is fictional and may act for itself on `account`'s behalf
   // (accept an introduction, answer in a room): a demo-mode sample for a
-  // preview account, or a showcase profile (server/showcase.js) for a real
-  // account.
+  // preview account, or a sample account (server/sample-accounts.js) for a
+  // real account.
   function simulatedAcceptor(account, other) {
-    if (other.deletedAt || account.demoSample || account.showcase) return false;
+    if (other.deletedAt || account.demoSample || account.sample) return false;
     if (account.demo)
       return Boolean(options.demoMode && other.demo && other.demoSample);
-    return Boolean(other.showcase && !other.demo);
+    return Boolean(other.sample && !other.demo);
   }
   function directoryVisible(other, account) {
     return (
@@ -2889,7 +2887,7 @@ export function createWorkspace(file, options = {}) {
     }
     let partnerText;
     if (input.action === "simulate-acceptance") {
-      if (account.demoSample || account.showcase)
+      if (account.demoSample || account.sample)
         fail(
           "Acceptance simulation is available only to prototype preview accounts.",
           403,
@@ -3755,6 +3753,11 @@ export function createWorkspace(file, options = {}) {
     mirror,
     fail,
   });
+  // Showcase accounts, the fictional directory once added at start-up, were
+  // replaced by sample accounts. Any still saved is deleted like any other
+  // account, closing its rooms and requests, then never comes back.
+  for (const account of Object.values(db.accounts))
+    if (account.showcase && !account.deletedAt) accounts.remove(account);
   return {
     health: () => storage.health(),
     refresh,

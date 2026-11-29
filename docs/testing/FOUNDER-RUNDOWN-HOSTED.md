@@ -2,20 +2,22 @@
 
 A start-to-finish pass through the hosted Synergy site (synergy-prototype.netlify.app) as a startup founder: create a real account, confirm your email, set up the startup, get verified, find help, complete a mentorship and a founder exchange, then come back later. It takes about 45 minutes.
 
-This is the hosted version of [FOUNDER-RUNDOWN.md](FOUNDER-RUNDOWN.md). For the mentor side, see [MENTOR-RUNDOWN-HOSTED.md](MENTOR-RUNDOWN-HOSTED.md). The hosted site uses real accounts and real email, so this run also covers sign-up email and verification. The people you work with are fictional showcase profiles that respond on their own, so you can finish the run alone.
+This is the hosted version of [FOUNDER-RUNDOWN.md](FOUNDER-RUNDOWN.md). For the mentor side, see [MENTOR-RUNDOWN-HOSTED.md](MENTOR-RUNDOWN-HOSTED.md). The hosted site uses real accounts and real email, so this run also covers sign-up email and verification. The people you work with are fictional sample accounts that respond on their own, so you can finish the run alone.
 
 ## Before you start
 
 **Check the hosted setup first.** The full run needs these settings on the Render service. Without them you can only get through Act 2.
 
-| Setting                         | Needed for                                                       | Value                                                                             |
-| ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `SYNERGY_SHOWCASE_PROFILES`     | Marcus Webb, Brightlane and the other sample profiles in Matches | `true`                                                                            |
-| `SYNERGY_SIMULATE_VERIFICATION` | **Simulate approval** on your verification request               | `true` (already in `render.yaml`)                                                 |
-| `SYNERGY_ADMIN_EMAILS`          | The verification request form                                    | At least one address. Without one, the Verification section shows no form at all. |
-| Deployed branch                 | Both features above                                              | A commit that includes `ade13d6` (showcase profiles)                              |
+| Setting                         | Needed for                                         | Value                                                                             |
+| ------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Sample accounts                 | Mentors and startups to work with in Matches       | A moderator adds some under **Moderation → Sample accounts** (README)             |
+| `SYNERGY_SIMULATE_VERIFICATION` | **Simulate approval** on your verification request | `true` (already in `render.yaml`)                                                 |
+| `SYNERGY_ADMIN_EMAILS`          | The verification request form                      | At least one address. Without one, the Verification section shows no form at all. |
+| Deployed branch                 | Simulated verification                             | A commit that includes `ade13d6`                                                  |
 
-Quick check: try signing in as `marcus-webb@showcase.test` with the password `synergy-demo`. If that fails, showcase profiles are off and Matches will be empty. On 24 November 2026 that sign-in failed: the Netlify frontend already had the new build, but `SYNERGY_SHOWCASE_PROFILES` was not on in Render.
+Quick check: open **Matches** after signing up. If it's empty, no sample accounts have been added yet.
+
+This run was written for the old showcase profiles, which have been replaced by sample accounts with random names. Where a step names one, use the closest sample account: for **Marcus Webb**, a sample mentor offering Pricing Strategy; for **Brightlane** or **Fairtab**, a sample startup offering Beta Testers. Sample accounts accept through **Simulate acceptance** the same way.
 
 **Plan around Render's free plan.**
 

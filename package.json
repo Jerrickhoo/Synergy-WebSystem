@@ -10,7 +10,6 @@
     "start": "node server/start.js",
     "deploy:rules": "firebase deploy --only firestore:rules",
     "backup": "node server/backup.js",
-    "seed:showcase": "node scripts/seed-showcase.js",
     "benchmark": "node server/benchmark.js",
     "test:e2e": "playwright test",
     "test:unit": "node --test tests/*.test.js",

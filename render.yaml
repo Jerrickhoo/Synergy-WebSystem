@@ -38,11 +38,6 @@ services:
       # Off: nobody can approve their own verification request.
       - key: SYNERGY_SIMULATE_VERIFICATION
         value: "false"
-      # Adds the fictional showcase mentors and startups at start-up when
-      # missing, so Matches is populated. They share the public password in
-      # README.md.
-      - key: SYNERGY_SHOWCASE_PROFILES
-        value: "true"
       # Off: the test logins in server/dev-accounts.js have a public password,
       # so the live site neither adds them nor lets saved ones sign in. Set
       # "true" only for a short test, then back to "false".

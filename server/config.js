@@ -33,9 +33,6 @@ export function configuration(env = process.env) {
     // TEMPORARY demo shortcut: lets a founder approve their own pending
     // verification request. Anyone can self-verify while it is on.
     simulateVerification: env.SYNERGY_SIMULATE_VERIFICATION === "true",
-    // Adds the fictional showcase accounts at start-up (see server/showcase.js),
-    // for hosts like Render's free plan that start from an empty database.
-    showcaseProfiles: env.SYNERGY_SHOWCASE_PROFILES === "true",
     // Built-in test logins startup@gmail.com and mentor@gmail.com (password
     // 123123123, see server/dev-accounts.js). On by default outside production.
     devAccounts: env.SYNERGY_DEV_ACCOUNTS

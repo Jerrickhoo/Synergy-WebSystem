@@ -6,7 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "../server/api.js";
 import { configuration } from "../server/config.js";
-import { sampleProfile } from "../server/sample-accounts.js";
+import { sampleAccount, sampleProfile } from "../server/sample-accounts.js";
+import { createWorkspace } from "../server/workspace.js";
+import { createStorage } from "../server/storage.js";
+import { mentorRequestValues } from "./mentor-request-fixtures.js";
 import { profileCompleteness } from "../src/data/selectors.js";
 import { validateProfile } from "../src/state/validation.js";
 import { decode } from "../src/state/serialization.js";
@@ -288,4 +291,153 @@ test("the same DummyJSON person isn't imported twice for one role", async (t) =>
     mod,
   );
   assert.equal(startups.result.accounts.length, 2);
+});
+
+// Workspace-level fixture: a moderator adds sample accounts, a real founder
+// works with them.
+function workspaceFixture(t, file) {
+  const dir = mkdtempSync(join(tmpdir(), "synergy-samples-"));
+  file ||= join(dir, "workspace.json");
+  const w = createWorkspace(file, {
+    demoMode: false,
+    adminEmails: ["mod@example.com"],
+  });
+  t.after(() => {
+    w.close();
+    rmSync(dir, { recursive: true });
+  });
+  const signup = (name, email = `${name.toLowerCase()}@example.com`) =>
+    w.login(
+      {
+        firstName: name,
+        lastName: "Tester",
+        email,
+        password: "private-password",
+        role: "founder",
+      },
+      true,
+    );
+  const act = (user, command) =>
+    w.act(user.token, { role: "founder", ...command });
+  const directory = (user) => w.get(user.token).state.directory;
+  const founder = signup("Justin");
+  act(founder, {
+    form: "profile-form",
+    values: {
+      name: "Shiftly",
+      bio: "Staff scheduling software for independent restaurants.",
+      offer: "Product feedback",
+      need: "Pricing strategy, Beta testing",
+      industry: "SaaS",
+      stage: "seed",
+      teamSize: "6",
+    },
+  });
+  const mod = signup("Mod", "mod@example.com");
+  const add = (role, user) =>
+    w.sampleAccounts.create(mod.token, role, [user]).accounts[0];
+  return { w, signup, act, directory, founder, add };
+}
+
+test("a real founder can simulate a sample startup accepting an introduction", (t) => {
+  const { act, directory, founder, add } = workspaceFixture(t);
+  const sample = add("founder", person(5, "Marketing"));
+  const target = () =>
+    directory(founder).founders.find(
+      (item) => item.name === sample.profile.startupName,
+    );
+  assert.equal(target().canSimulateAcceptance, false);
+  act(founder, { action: "interest", id: target().id, engagementType: "beta" });
+  assert.equal(target().canSimulateAcceptance, true);
+  assert.equal(target().prototypePartner, true);
+  const state = act(founder, {
+    action: "simulate-acceptance",
+    id: target().id,
+  }).state;
+  assert.equal(state.rooms[state.activeRoomId].partnerAccountId, sample.id);
+});
+
+test("a real founder can simulate a sample mentor accepting a request", (t) => {
+  const { act, directory, founder, add } = workspaceFixture(t);
+  const sample = add("mentor", person(8, "Accounting"));
+  const mentor = directory(founder).mentors.find(
+    (item) => item.name === sample.name,
+  );
+  act(founder, {
+    action: "send-request",
+    id: mentor.id,
+    values: mentorRequestValues,
+  });
+  const state = act(founder, {
+    action: "simulate-acceptance",
+    id: mentor.id,
+  }).state;
+  const room = state.rooms[state.activeRoomId];
+  assert.equal(room.type, "mentorship");
+  assert.equal(room.partnerAccountId, sample.id);
+  const goal = act(founder, {
+    action: "simulate-goal-confirmation",
+    activeRoomId: room.id,
+  }).state.rooms[room.id].milestones.goal;
+  assert.equal(goal.me && goal.partner, true);
+});
+
+test("simulated acceptance never stands in for a real person", (t) => {
+  const { signup, act, directory, founder } = workspaceFixture(t);
+  const robin = signup("Robin");
+  act(robin, {
+    form: "profile-form",
+    values: {
+      name: "Robin",
+      bio: "A study planner for students.",
+      offer: "Beta testing",
+      need: "Co-marketing",
+      industry: "EdTech",
+      stage: "idea",
+      teamSize: "2",
+    },
+  });
+  const target = () =>
+    directory(founder).founders.find((item) => item.name === "Robin");
+  act(founder, { action: "interest", id: target().id, engagementType: "swap" });
+  assert.equal(target().canSimulateAcceptance, false);
+  assert.equal(target().prototypePartner, false);
+  assert.throws(
+    () => act(founder, { action: "simulate-acceptance", id: target().id }),
+    /fictional prototype collaborator/,
+  );
+});
+
+test("showcase accounts left from before are deleted at start-up, sample accounts stay", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "synergy-retire-"));
+  const file = join(dir, "workspace.json");
+  t.after(() => rmSync(dir, { recursive: true }));
+  // A database saved by an older version: one showcase account, one sample.
+  const storage = createStorage(file);
+  const db = storage.load();
+  const old = sampleAccount(person(3), "founder");
+  delete old.sample;
+  Object.assign(old, {
+    id: "showcase-brightlane",
+    showcase: true,
+    email: "brightlane@showcase.test",
+  });
+  old.state.profiles.founder.startupName = "Brightlane";
+  const kept = sampleAccount(person(4), "founder");
+  db.accounts[old.id] = old;
+  db.accounts[kept.id] = kept;
+  const expected = db.revision;
+  db.revision += 1;
+  storage.commit(db, expected);
+  storage.close();
+
+  const { w, founder } = workspaceFixture(t, file);
+  const names = w
+    .get(founder.token)
+    .state.directory.founders.map((item) => item.name);
+  assert.ok(!names.includes("Brightlane"));
+  assert.ok(names.includes(kept.state.profiles.founder.startupName));
+  assert.throws(() =>
+    w.login({ email: "brightlane@showcase.test", password: "synergy-demo" }),
+  );
 });

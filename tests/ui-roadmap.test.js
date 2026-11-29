@@ -456,7 +456,7 @@ test("simulation rejects real actors, real targets, other previews, withdrawn, h
         demo: true,
         canSimulateAcceptance: true,
       }),
-    // A real account may simulate only showcase profiles, never demo samples.
+    // A real account may simulate only sample accounts, never demo samples.
     /fictional prototype collaborator/,
   );
   assert.throws(

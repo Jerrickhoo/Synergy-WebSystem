@@ -8,16 +8,18 @@ This is the mentor companion to [FOUNDER-RUNDOWN-HOSTED.md](FOUNDER-RUNDOWN-HOST
 
 **Check the hosted setup first.**
 
-| Setting                         | Needed for                                                                                  | Value                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `SYNERGY_ADMIN_EMAILS`          | Approving your mentor application (Act 3)                                                   | Must include the **helper** email below |
-| `SYNERGY_SHOWCASE_PROFILES`     | ShelfShare and the other sample startups under **Startups**                                 | `true`                                  |
-| `SYNERGY_SIMULATE_VERIFICATION` | The helper founder verifying themselves in Act 6, and the mentor approval shortcut in Act 3 | `true` (already in `render.yaml`)       |
-| Deployed branch                 | Showcase profiles and simulated verification                                                | A commit that includes `ade13d6`        |
+| Setting                         | Needed for                                                                                  | Value                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `SYNERGY_ADMIN_EMAILS`          | Approving your mentor application (Act 3)                                                   | Must include the **helper** email below      |
+| Sample accounts                 | Startups to mentor under **Startups**                                                       | Added under **Moderation → Sample accounts** |
+| `SYNERGY_SIMULATE_VERIFICATION` | The helper founder verifying themselves in Act 6, and the mentor approval shortcut in Act 3 | `true` (already in `render.yaml`)            |
+| Deployed branch                 | Simulated verification                                                                      | A commit that includes `ade13d6`             |
 
 Changing an environment variable in Render restarts the service, and on the free plan a restart wipes every account. Set all of these before anyone signs up, not halfway through.
 
-Quick check: try signing in as `marcus-webb@showcase.test` with the password `synergy-demo`. If that fails, showcase profiles are off and the Startups list will be empty.
+Quick check: open **Startups** after signing in. If it's empty, no sample startups have been added yet.
+
+This run was written for the old showcase profiles, which have been replaced by sample accounts with random names. Where a step names **ShelfShare**, use a sample startup that needs Pricing Strategy. Sample accounts respond on their own the same way.
 
 **Plan around Render's free plan.**
 
@@ -87,7 +89,7 @@ The application has eight steps. Select **Save and continue** after each one. Be
 
 ## Act 5: Offer help to a startup (about 12 min)
 
-ShelfShare is a fictional showcase startup that needs pricing and retention help. It responds on its own, and the room offers _Prototype only_ buttons where you would otherwise wait for it.
+ShelfShare stands for a fictional sample startup that needs pricing and retention help. It responds on its own, and the room offers _Prototype only_ buttons where you would otherwise wait for it.
 
 19. Open **Startups** and compare **Suggested** with **Browse all**. ShelfShare should rank near the top of Suggested. Open it, then open **Why this match** and **See the factor breakdown**. Ask yourself whether the score makes sense from a mentor's side.
 
