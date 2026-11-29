@@ -4,7 +4,9 @@
 // Synergy's server. Each sync is idempotent: Synergy's own tasks and events
 // carry the Synergy id, so a second sync updates them instead of adding
 // copies, ticks off tasks that are done and removes upcoming events that no
-// longer exist.
+// longer exist. A task the person ticks off in Google stays ticked off.
+import { localDateKey } from "./planning.js";
+
 const scriptUrl = "https://accounts.google.com/gsi/client";
 const api = "https://www.googleapis.com";
 export const googleScopes = [
@@ -148,6 +150,17 @@ const nextDay = (key) => {
 };
 const idLine = (id) => `synergy-id: ${id}`;
 const idFrom = (notes = "") => notes.match(/synergy-id: (\S+)/)?.[1] || "";
+// Added to a task's notes when Synergy ticks it off, so a later sync can
+// tell its own ticks (reopened if the task is open in Synergy again) from
+// ones the person made in Google (left done).
+const closedLine = "closed-by: synergy";
+const closedBySynergy = (notes = "") => notes.includes(closedLine);
+// The calendar day an event starts on, in this browser's time zone, to
+// match the local dates the Home calendar uses.
+const eventDay = (item) =>
+  item.start?.dateTime
+    ? localDateKey(new Date(item.start.dateTime))
+    : item.start?.date || "";
 
 async function synergyTaskList() {
   const lists = await pages("/tasks/v1/users/@me/lists", { maxResults: 100 });
@@ -188,10 +201,17 @@ export async function syncGoogleTasks(tasks) {
       if (!body.due) delete body.due;
       await call(path, { method: "POST", body });
       counts.created += 1;
-    } else if (
+      continue;
+    }
+    // Ticked off in Google by the person: it stays done there, even though
+    // the task is still open in Synergy.
+    if (current.status === "completed" && !closedBySynergy(current.notes))
+      body.status = "completed";
+    if (
       current.title !== body.title ||
       (current.due || "").slice(0, 10) !== (task.due || "") ||
-      current.status !== "needsAction"
+      current.status !== body.status ||
+      current.notes !== body.notes
     ) {
       await call(`${path}/${encodeURIComponent(current.id)}`, {
         method: "PATCH",
@@ -205,7 +225,7 @@ export async function syncGoogleTasks(tasks) {
     if (!open.has(id) && item.status !== "completed") {
       await call(`${path}/${encodeURIComponent(item.id)}`, {
         method: "PATCH",
-        body: { status: "completed" },
+        body: { status: "completed", notes: `${item.notes}\n${closedLine}` },
       });
       counts.completed += 1;
     }
@@ -281,11 +301,10 @@ export async function syncGoogleCalendar(events, now = new Date()) {
   }
   // Upcoming events Synergy no longer has (finished, cancelled, moved to a
   // closed room) are removed; past ones stay as a record.
-  const today = now.toISOString().slice(0, 10);
+  const today = localDateKey(now);
   for (const [id, item] of existing) {
     if (wanted.has(id)) continue;
-    const when = item.start?.dateTime || item.start?.date || "";
-    if (when.slice(0, 10) < today) continue;
+    if (eventDay(item) < today) continue;
     await call(`${path}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
     counts.removed += 1;
   }
