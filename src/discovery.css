@@ -618,3 +618,19 @@
 .sample-people-count {
   font-variant-numeric: tabular-nums;
 }
+
+/* Words a Matches search found. The accent marks them; text keeps the ink
+   colour so it reads on the accent in both themes. */
+.search-hit {
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  box-shadow: inset 0 calc(var(--space-1) / -2) 0 var(--accent);
+  color: var(--ink);
+  padding-inline: calc(var(--space-1) / 2);
+}
+.preview-search {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}

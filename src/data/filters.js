@@ -1,3 +1,4 @@
+import { searchPerson, searchTerms } from "./match-search.js";
 export const defaultMatchFilters = Object.freeze({
   search: "",
   type: "all",
@@ -56,26 +57,12 @@ export function restoreMatchFilters(saved) {
   return next;
 }
 export function filterPeople(people, filters) {
-  // Surrounding spaces are ignored; a search of only spaces is no filter.
-  const search = String(filters.search || "")
-    .trim()
-    .toLowerCase();
+  // Every typed word must match (src/data/match-search.js); a search of only
+  // spaces is no filter.
+  const terms = searchTerms(filters.search);
   return people.filter((person) => {
-    const haystack = [
-      person.name,
-      person.kind,
-      person.sector,
-      person.summary,
-      person.founderName,
-      person.goals,
-      person.expertise,
-      ...person.offer,
-      ...person.need,
-    ]
-      .join(" ")
-      .toLowerCase();
     return (
-      (!search || haystack.includes(search)) &&
+      (!terms.length || searchPerson(person, terms) !== null) &&
       (filters.type === "all" || person.kind === filters.type) &&
       (filters.industry === "all" ||
         person.sector.toLowerCase().includes(filters.industry.toLowerCase())) &&

@@ -11,9 +11,11 @@ import {
   validMinimumFit,
 } from "./filters.js";
 import { withCurrentTypeNames } from "./collaboration-types.js";
+import { searchPerson, searchTerms } from "./match-search.js";
 
 export const matchTabs = ["suggested", "saved", "browse"];
-export const matchSorts = ["fit", "trust"];
+// "relevance" (Best match) ranks by the search; with no search it is fit.
+export const matchSorts = ["fit", "trust", "relevance"];
 export const matchPageSize = 12;
 const maxSearch = 200;
 
@@ -90,15 +92,27 @@ export function parseMatchQuery(params) {
 
 // Highest trust rating: average review first (unrated last), then the number
 // of reviewers and completed collaborations, then fit. Highest fit: score,
-// then name.
+// then name. Best match: how well the search matched, then fit.
 const rating = (person) => person.trust?.averageRating ?? -1;
+const byFit = (a, b) => b.score - a.score || a.name.localeCompare(b.name);
 const orderFor = (sort) => (a, b) =>
   sort === "trust"
     ? rating(b) - rating(a) ||
       (b.trust?.distinctReviewers || 0) - (a.trust?.distinctReviewers || 0) ||
       (b.trust?.completed || 0) - (a.trust?.completed || 0) ||
       b.score - a.score
-    : b.score - a.score || a.name.localeCompare(b.name);
+    : sort === "relevance"
+      ? (b.search?.score || 0) - (a.search?.score || 0) || byFit(a, b)
+      : byFit(a, b);
+// Each person with what the search matched (`search`), for ranking and for
+// the card to highlight.
+const withSearch = (people, terms) =>
+  terms.length
+    ? people.map((person) => ({
+        ...person,
+        search: searchPerson(person, terms),
+      }))
+    : people;
 
 // One page of Matches for the person whose workspace `state` is.
 export function queryMatches(state, { tab, sort, page, filters }) {
@@ -115,7 +129,8 @@ export function queryMatches(state, { tab, sort, page, filters }) {
       ? available.filter((person) => saved.has(person.id))
       : available;
   const order = orderFor(sort);
-  const list = filterPeople(candidates, filters).sort(order);
+  const terms = searchTerms(filters.search);
+  const list = withSearch(filterPeople(candidates, filters), terms).sort(order);
   // Suggested carries on, after a break, into everyone else in the
   // directory, so the list never just stops.
   const suggestedIds = new Set(
@@ -123,16 +138,19 @@ export function queryMatches(state, { tab, sort, page, filters }) {
   );
   const others =
     tab === "suggested" && list.length
-      ? filterPeople(
-          [
-            ...new Map(
-              model
-                .browsePeople()
-                .filter((person) => !suggestedIds.has(person.id))
-                .map((person) => [person.id, person]),
-            ).values(),
-          ],
-          filters,
+      ? withSearch(
+          filterPeople(
+            [
+              ...new Map(
+                model
+                  .browsePeople()
+                  .filter((person) => !suggestedIds.has(person.id))
+                  .map((person) => [person.id, person]),
+              ).values(),
+            ],
+            filters,
+          ),
+          terms,
         ).sort(order)
       : [];
   const combined = [
@@ -144,6 +162,8 @@ export function queryMatches(state, { tab, sort, page, filters }) {
   return {
     tab,
     sort,
+    // The words searched for, as the server read them.
+    terms,
     page: current,
     pageCount,
     pageSize: matchPageSize,

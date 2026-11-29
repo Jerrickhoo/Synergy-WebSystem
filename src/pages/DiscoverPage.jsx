@@ -128,10 +128,18 @@ export default function DiscoverPage() {
   const savedCount = rolePeople().filter((person) =>
     savedMatches().has(person.id),
   ).length;
+  // While searching, results come best match first unless the person picks
+  // another order; Best match isn't offered without a search.
+  const searching = Boolean(String(state.matchFilters.search || "").trim());
+  const order = searching
+    ? sort || "relevance"
+    : sort === "relevance" || !sort
+      ? "fit"
+      : sort;
   // Searched, filtered, sorted and paged on the server (GET /api/matches).
   const matches = useMatches({
     tab: state.matchTab,
-    sort: sort || "fit",
+    sort: order,
     page,
   });
   // An answer for another tab or role isn't shown while the new one loads.
@@ -548,9 +556,12 @@ export default function DiscoverPage() {
               <SelectField
                 id="match-sort"
                 label="Sort by"
-                value={sort || "fit"}
+                value={order}
                 onChange={(event) => setSort(event.target.value)}
                 options={[
+                  ...(searching
+                    ? [{ value: "relevance", label: "Best match" }]
+                    : []),
                   { value: "fit", label: "Highest fit" },
                   { value: "trust", label: "Highest trust rating" },
                 ]}

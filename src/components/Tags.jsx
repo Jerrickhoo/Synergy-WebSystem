@@ -1,5 +1,7 @@
 import { Fragment } from "react";
-export default function Tags({ values, color = "" }) {
+import Highlight from "./Highlight.jsx";
+// `highlight`: words a Matches search found, marked in the tags.
+export default function Tags({ values, color = "", highlight }) {
   return (
     <div className="tags">
       {values
@@ -7,7 +9,9 @@ export default function Tags({ values, color = "" }) {
         .filter(Boolean)
         .map((tag, itemIndex) => (
           <Fragment key={itemIndex}>
-            <span className={"tag " + color}>{tag}</span>
+            <span className={"tag " + color}>
+              <Highlight text={tag} words={highlight} />
+            </span>
           </Fragment>
         ))}
     </div>

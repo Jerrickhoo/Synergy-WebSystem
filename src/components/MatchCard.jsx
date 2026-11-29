@@ -21,6 +21,9 @@ import {
 } from "../data/profile-presentation.js";
 import { personVerified } from "../data/collaboration.js";
 import { mentorshipFocus, typeLabel } from "../data/collaboration-types.js";
+import { fold } from "../data/match-search.js";
+import { formatList } from "../data/mentor-rules.js";
+import Highlight from "./Highlight.jsx";
 
 export default function MatchCard({ person, large = false }) {
   const { state, model, onAction } = useApp();
@@ -64,6 +67,24 @@ export default function MatchCard({ person, large = false }) {
       : mentor
         ? []
         : person.need?.slice(0, 2) || [];
+  // A Matches search: the words to mark, and where it matched when none of
+  // them shows on the card (a mentor's expertise or goals, say).
+  const hits = person.search?.words;
+  const shown = fold(
+    [
+      person.name,
+      person.founderName,
+      person.kind,
+      person.sector,
+      person.summary,
+      ...gets,
+      ...gives,
+    ].join(" "),
+  );
+  const hiddenHits =
+    hits?.length && !hits.some((word) => shown.includes(fold(word)))
+      ? person.search.fields
+      : [];
   const connection = existingRoom
     ? "You already have a Deal Room together"
     : incoming
@@ -98,9 +119,13 @@ export default function MatchCard({ person, large = false }) {
               </span>
             )}
           </span>
-          <h3 id={`match-name-${person.id}`}>{person.name}</h3>
+          <h3 id={`match-name-${person.id}`}>
+            <Highlight text={person.name} words={hits} />
+          </h3>
           {person.founderName && person.founderName !== person.name && (
-            <span className="preview-founder">{person.founderName}</span>
+            <span className="preview-founder">
+              <Highlight text={person.founderName} words={hits} />
+            </span>
           )}
         </div>
         <button
@@ -126,22 +151,35 @@ export default function MatchCard({ person, large = false }) {
         </button>
       </div>
       <p className="preview-sector">
-        {[
-          person.sector,
-          !mentor && person.stage && stageLabel(person.stage),
-          !mentor && person.teamSize && `Team of ${person.teamSize}`,
-          mentor && person.availability,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        <Highlight
+          words={hits}
+          text={[
+            person.sector,
+            !mentor && person.stage && stageLabel(person.stage),
+            !mentor && person.teamSize && `Team of ${person.teamSize}`,
+            mentor && person.availability,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        />
       </p>
+      {/* Where a search matched, when it isn't all on the card already. */}
+      {hiddenHits.length > 0 && (
+        <p className="preview-search">
+          Matches your search in {formatList(hiddenHits)}
+        </p>
+      )}
       {/* A mentor's kinds of guidance, from the tags they offer. */}
       {mentor && mentorshipFocus(person.offer, person.sector).length > 0 && (
         <p className="preview-focus">
           Mentorship · {mentorshipFocus(person.offer, person.sector).join(", ")}
         </p>
       )}
-      {person.summary && <p className="preview-summary">{person.summary}</p>}
+      {person.summary && (
+        <p className="preview-summary">
+          <Highlight text={person.summary} words={hits} />
+        </p>
+      )}
       {/* "Offers what you need: X" would repeat the You get chips below. */}
       {(mentoring || !youGet.length || person.audienceWarning) && (
         <p
@@ -165,7 +203,7 @@ export default function MatchCard({ person, large = false }) {
                     : "You get"}
               </dt>
               <dd>
-                <Tags values={gets} color="green" />
+                <Tags values={gets} color="green" highlight={hits} />
               </dd>
             </div>
           )}
@@ -179,7 +217,7 @@ export default function MatchCard({ person, large = false }) {
                     : "They get"}
               </dt>
               <dd>
-                <Tags values={gives} />
+                <Tags values={gives} highlight={hits} />
               </dd>
             </div>
           )}

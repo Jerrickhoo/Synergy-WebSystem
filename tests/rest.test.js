@@ -173,6 +173,32 @@ test("GET /api/matches searches, filters, sorts and pages on the server", async 
   );
   assert.equal(search.result.total, 1);
   assert.equal(search.result.items[0].person.summary.includes("night"), true);
+  // Typos are forgiven, results come best match first, and each says what
+  // matched so the card can mark it.
+  const typo = await call(
+    "GET",
+    "matches?tab=browse&search=nigt%20owl&sort=relevance",
+    undefined,
+    me.token,
+  );
+  assert.equal(typo.result.total, 1);
+  assert.deepEqual(typo.result.terms, ["nigt", "owl"]);
+  assert.deepEqual(typo.result.items[0].person.search.words.sort(), [
+    "night",
+    "owls",
+  ]);
+  const ranked = await call(
+    "GET",
+    "matches?tab=browse&search=budgeting&sort=relevance",
+    undefined,
+    me.token,
+  );
+  assert.equal(ranked.result.total, 12);
+  const scores = ranked.result.items.map(({ person }) => person.search.score);
+  assert.deepEqual(
+    scores,
+    [...scores].sort((a, b) => b - a),
+  );
   const industry = await call(
     "GET",
     "matches?tab=browse&industry=FinTech",
