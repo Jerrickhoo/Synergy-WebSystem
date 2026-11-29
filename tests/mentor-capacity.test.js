@@ -723,6 +723,46 @@ test("structured requests enforce pending capacity and recompute server-owned va
   assert.equal(s.view(mentor).mentorUsage.pendingRequests, 0);
 });
 
+test("accepting a request in a format the mentor turned off names that format", (t) => {
+  const s = setup(t);
+  const founder = s.user("Alex", "founder", founderValues);
+  const mentor = s.user("Pat", "mentor", mentorValues);
+  const settings = {
+    maxMentees: "3",
+    monthlyHours: "4",
+    maxOpenAsync: "3",
+    responseDays: "3",
+    "format-single-session": "on",
+    timeZone: "Asia/Manila",
+  };
+  s.act(mentor, {
+    form: "mentor-capacity",
+    values: { ...settings, "format-quick-ask": "on" },
+  });
+  s.act(founder, {
+    action: "send-request",
+    id: idOf(mentor),
+    values: { ...mentorRequestValues, format: "quick-ask" },
+  });
+  // Quick Ask is turned off after the request arrives; Single Session stays on.
+  s.act(mentor, { form: "mentor-capacity", values: settings });
+  assert.throws(
+    () => s.act(mentor, { action: "accept-request", id: idOf(founder) }),
+    (error) =>
+      error.status === 409 &&
+      error.data.reason === "format-unavailable" &&
+      error.message ===
+        "Enable Quick Ask in Mentoring settings to accept this request.",
+  );
+  // Following that advice lets the mentor accept.
+  s.act(mentor, {
+    form: "mentor-capacity",
+    values: { ...settings, "format-quick-ask": "on" },
+  });
+  s.act(mentor, { action: "accept-request", id: idOf(founder) });
+  assert.equal(s.view(founder).mentorRequests[0].status, "accepted");
+});
+
 test("referrals preserve founder consent and declines for no slots allow another request", (t) => {
   const s = setup(t);
   const founder = s.user("Alex", "founder", founderValues);

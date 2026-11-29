@@ -785,6 +785,11 @@ const mentorReasonText = {
     "Office Hours is your only open format, and no slot is open. Open a slot in Calendar.",
 };
 export const ownUnavailableText = (reason) => mentorReasonText[reason] || "";
+// Accepting a request in a format the mentor has since turned off. The
+// "format-unavailable" text above is for inviting a founder, which is always
+// a Single Session.
+export const formatOffText = (format) =>
+  `Enable ${mentorFormat(format)?.label || "this format"} in Mentoring settings to accept this request.`;
 
 // Company names compare without case, punctuation or a legal suffix.
 export function normalizeCompany(name) {

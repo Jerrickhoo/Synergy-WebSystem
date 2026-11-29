@@ -5,6 +5,7 @@ import { followupEngagement } from "../src/data/mentor-room.js";
 import { profileCompleteness } from "../src/data/selectors.js";
 import {
   cooldownText,
+  formatOffText,
   ownUnavailableText,
   unavailableText,
 } from "../src/data/mentor-rules.js";
@@ -551,8 +552,10 @@ export function createMentorRequests({
           : usage.fitReasons?.[format] || usage.formatReasons[format];
       if (reason)
         blocked(
-          ownUnavailableText(reason) ||
-            "This format is unavailable. Update mentoring settings or decline the request.",
+          reason === "format-unavailable"
+            ? formatOffText(format)
+            : ownUnavailableText(reason) ||
+                "This format is unavailable. Update mentoring settings or decline the request.",
           reason,
         );
       const person = {
