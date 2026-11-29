@@ -13,6 +13,7 @@ import { encode } from "../src/state/serialization.js";
 import { configuration } from "./config.js";
 import { readBody, inspectFile, inspectAvatar } from "./files.js";
 import { diskBlobs } from "./blobs.js";
+import { fetchDummyUsers } from "./sample-accounts.js";
 import { StorageConflict } from "./firestore-storage.js";
 import {
   attemptEmail,
@@ -29,6 +30,8 @@ export function createApi({
   authAttemptsPerEmailPerMinute = 10,
   storage,
   blobs = diskBlobs(resolve(dirname(file), "uploads")),
+  // Reaches DummyJSON for sample accounts; tests pass a stand-in.
+  sampleFetch = globalThis.fetch,
 } = {}) {
   const workspace = createWorkspace(
     file,
@@ -45,6 +48,28 @@ export function createApi({
     const send = (status, body) => {
       res.statusCode = status;
       res.end(encode(body));
+    };
+    // Changes must come from the workspace's own pages (or an allowed origin).
+    const foreignOrigin = () =>
+      req.headers.origin &&
+      req.headers.origin !== `http://${req.headers.host}` &&
+      req.headers.origin !== `https://${req.headers.host}` &&
+      !config.allowedOrigins.includes(req.headers.origin);
+    const readJson = async () => {
+      if (!req.headers["content-type"]?.startsWith("application/json"))
+        throw new WorkspaceError("Send JSON data.", 415);
+      let input;
+      try {
+        input = JSON.parse(
+          (await readBody(req, 65536)).toString("utf8") || "{}",
+        );
+      } catch (error) {
+        if (error.status) throw error;
+        throw new WorkspaceError("Invalid JSON submission.");
+      }
+      if (!input || typeof input !== "object" || Array.isArray(input))
+        throw new WorkspaceError("Invalid submission.");
+      return input;
     };
     try {
       // Pick up changes from any other server sharing this database first.
@@ -182,14 +207,58 @@ export function createApi({
             url.searchParams.get("key"),
           ),
         );
+      // Sample accounts, moderators only (server/sample-accounts.js):
+      //   GET    /api/sample-accounts       list them
+      //   GET    /api/sample-accounts/:id   read one
+      //   POST   /api/sample-accounts       { role, count } imports from DummyJSON
+      //   PUT    /api/sample-accounts/:id   edit name and profile fields
+      //   DELETE /api/sample-accounts/:id   delete one
+      const sampleRoute =
+        /^\/api\/sample-accounts(?:\/([A-Za-z0-9-]{1,80}))?$/.exec(
+          url.pathname,
+        );
+      if (sampleRoute) {
+        const id = sampleRoute[1];
+        const samples = workspace.sampleAccounts;
+        const allowed = id
+          ? ["GET", "PUT", "PATCH", "DELETE"]
+          : ["GET", "POST"];
+        if (!allowed.includes(req.method)) {
+          res.setHeader("Allow", allowed.join(", "));
+          return send(405, { error: `Use ${allowed.join(", ")} here.` });
+        }
+        if (req.method === "GET")
+          return send(200, id ? samples.read(token, id) : samples.list(token));
+        if (foreignOrigin())
+          return send(403, { error: "Use the same origin as the workspace." });
+        // Checked before anything is read or fetched.
+        samples.authorize(token);
+        if (req.method === "DELETE")
+          return send(200, samples.remove(token, id));
+        const input = await readJson();
+        if (id)
+          return send(200, samples.update(token, id, input.values ?? input));
+        const role = samples.role(input.role);
+        const count = samples.count(input.count);
+        let users;
+        try {
+          users = await fetchDummyUsers(count, {
+            fetch: sampleFetch,
+            skipIds: samples.importedIds(role),
+          });
+        } catch (error) {
+          throw new WorkspaceError(error.message, 502);
+        }
+        if (!users.length)
+          throw new WorkspaceError(
+            "Everyone DummyJSON offered is already a sample account. Delete some, then try again.",
+            409,
+          );
+        return send(201, samples.create(token, role, users));
+      }
       if (req.method !== "POST")
         return send(404, { error: "Endpoint unavailable." });
-      if (
-        req.headers.origin &&
-        req.headers.origin !== `http://${req.headers.host}` &&
-        req.headers.origin !== `https://${req.headers.host}` &&
-        !config.allowedOrigins.includes(req.headers.origin)
-      )
+      if (foreignOrigin())
         return send(403, { error: "Use the same origin as the workspace." });
       if (url.pathname === "/api/upload") {
         const input = {

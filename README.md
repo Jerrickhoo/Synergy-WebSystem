@@ -103,6 +103,24 @@ Outside production the server also adds two dev logins for testing: `startup@gma
 
 With demo mode off, Matches lists only other real accounts, so it starts empty. To fill it for a demo, run `npm run seed:showcase`. It adds the fictional sample mentors and startups as ordinary accounts (`<sample-id>@showcase.test`, for example `marcus-webb@showcase.test`, all with the password `synergy-demo`), so you can sign in as the other side of a request and accept it. Or, in **Requests**, select **Simulate acceptance** on a pending request or mentorship request to a showcase profile. From there a showcase profile behaves like a demo-mode sample: in a Deal Room it answers terms, milestones and reviews on its own, and a Mentorship room offers the _Prototype only_ buttons to confirm the goal and hold the session. Showcase accounts never receive email. The script is safe to re-run, keeps existing showcase accounts as they are, and works while the server runs. On a host that starts from an empty database, such as Render's free plan, set `SYNERGY_SHOWCASE_PROFILES=true` to add them at start-up instead.
 
+### Sample accounts API
+
+Moderators can also fill Matches with sample startups and mentors from the public [DummyJSON users API](https://dummyjson.com/docs/users). It needs no key. Open **Moderation** and find **Sample accounts**. Choose **Startups** or **Mentors** and how many (1–10), then select **Add from DummyJSON**. Each row can be edited or deleted.
+
+DummyJSON supplies each person's name, job title, department, company and university. Synergy builds the rest of the profile from them: the industry and offers come from the department, and the stage, team size and needs come from the person's id. That way the accounts score in Matches like any finished profile. Sample accounts can't sign in and never receive email, and they accept requests through the same **Simulate acceptance** shortcut as showcase accounts. A person already imported for a role isn't imported again.
+
+The screen uses a REST API on the workspace server. Every route needs a moderator's session (`Authorization: Bearer <token>`):
+
+| Method   | Path                       | Does                                                                  |
+| -------- | -------------------------- | --------------------------------------------------------------------- |
+| `GET`    | `/api/sample-accounts`     | Lists the sample accounts                                             |
+| `GET`    | `/api/sample-accounts/:id` | Reads one                                                             |
+| `POST`   | `/api/sample-accounts`     | Imports people from DummyJSON: `{ "role": "founder", "count": 3 }`    |
+| `PUT`    | `/api/sample-accounts/:id` | Edits the name and profile fields: `{ "values": { "bio": "…" } }`     |
+| `DELETE` | `/api/sample-accounts/:id` | Deletes one, closing its rooms and requests like any account deletion |
+
+To try it locally, turn demo mode off and make a dev login a moderator: `SYNERGY_DEMO_MODE=false` and `SYNERGY_ADMIN_EMAILS=mentor@gmail.com`. Then sign in as `mentor@gmail.com` with `123123123` and open **Moderation**. In demo mode the sign-in form opens preview accounts, and those never get moderator rights. The sample accounts themselves show in Matches in either mode. The code is in `server/sample-accounts.js`, and `tests/sample-accounts.test.js` covers every route.
+
 ## Storage and account controls
 
 New workspaces use transactional SQLite with WAL at `.data/synergy.sqlite`. The previous neighboring `synergy.json` is imported once when an empty default database is opened; its original is preserved. Explicit JSON paths remain supported. Uploads live beside the database in `uploads/`. Set `SYNERGY_DATA_FILE` to change the location. Run one application writer per database.

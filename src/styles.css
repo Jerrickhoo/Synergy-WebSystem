@@ -41,6 +41,105 @@
 .moderation-entry form {
   max-width: 680px;
 }
+/* Sample accounts (Moderation): add form, then one list per role. */
+.sample-intro {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.sample-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.sample-add .field:first-child {
+  min-width: 160px;
+}
+.sample-add input[type="number"] {
+  width: 96px;
+  font-variant-numeric: tabular-nums;
+}
+.sample-group {
+  margin-top: var(--space-6);
+}
+.sample-group h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+.sample-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sample-row {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.sample-row.is-new {
+  animation: sample-row-in var(--duration-base) var(--ease-out);
+}
+@keyframes sample-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.sample-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.sample-row-text {
+  min-width: 0;
+}
+.sample-row h4 {
+  margin: 0;
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+.sample-row p {
+  margin: var(--space-1) 0 0;
+  text-wrap: pretty;
+}
+.sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sample-edit {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 680px;
+}
+.sample-edit input,
+.sample-edit textarea {
+  width: 100%;
+}
+.sample-edit input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+.sample-confirm {
+  display: grid;
+  gap: var(--space-2);
+}
+.sample-skeleton-title {
+  width: 40%;
+  height: var(--text-md);
+}
+.sample-skeleton-line {
+  width: 65%;
+  height: var(--text-sm);
+}
 :root {
   font-synthesis: none;
   text-rendering: optimizeLegibility;

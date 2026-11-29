@@ -140,6 +140,14 @@ import {
 } from "./demo-directory.js";
 import { seedShowcase } from "./showcase.js";
 import { seedDevAccounts } from "./dev-accounts.js";
+import {
+  applySampleEdit,
+  isSampleAccount,
+  maxImport,
+  sampleAccount,
+  sampleRoles,
+  sampleSummary,
+} from "./sample-accounts.js";
 
 // Profile pictures: the startup logo (or a mentor's photo) and, for
 // founders only, the founder's own photo.
@@ -3769,6 +3777,87 @@ export function createWorkspace(file, options = {}) {
     close: () => storage.close(),
     accounts,
     features,
+    // Moderator-only CRUD for sample accounts (server/sample-accounts.js).
+    // People come from DummyJSON; api.js fetches them and hands them to create.
+    sampleAccounts: {
+      authorize(token) {
+        const account = authenticate(token);
+        if (!features.isAdmin(account)) fail("Moderator access required.", 403);
+        return account;
+      },
+      target(id) {
+        const account =
+          typeof id === "string" && Object.hasOwn(db.accounts, id)
+            ? db.accounts[id]
+            : null;
+        if (!isSampleAccount(account))
+          fail("That sample account doesn't exist.", 404);
+        return account;
+      },
+      role(value) {
+        if (!sampleRoles.includes(value))
+          fail("Choose founder or mentor sample accounts.", 400, {
+            role: "Choose Startups or Mentors.",
+          });
+        return value;
+      },
+      count(value) {
+        const count = Number(value ?? 1);
+        if (!Number.isInteger(count) || count < 1 || count > maxImport)
+          fail(`Add between 1 and ${maxImport} accounts at a time.`, 400, {
+            count: `Choose 1 to ${maxImport}.`,
+          });
+        return count;
+      },
+      // DummyJSON ids already imported for `role`, so a person isn't added twice.
+      importedIds(role) {
+        return new Set(
+          Object.values(db.accounts)
+            .filter(
+              (account) =>
+                isSampleAccount(account) && account.sample.role === role,
+            )
+            .map((account) => account.sample.sourceId),
+        );
+      },
+      list(token) {
+        this.authorize(token);
+        return {
+          accounts: Object.values(db.accounts)
+            .filter(isSampleAccount)
+            .sort((a, b) =>
+              b.sample.createdAt.localeCompare(a.sample.createdAt),
+            )
+            .map(sampleSummary),
+        };
+      },
+      read(token, id) {
+        this.authorize(token);
+        return { account: sampleSummary(this.target(id)) };
+      },
+      create(token, role, users) {
+        this.authorize(token);
+        this.role(role);
+        const added = users.map((user) => sampleAccount(user, role, now()));
+        for (const account of added) db.accounts[account.id] = account;
+        if (added.length) save();
+        return { accounts: added.map(sampleSummary) };
+      },
+      update(token, id, values) {
+        this.authorize(token);
+        const account = this.target(id);
+        const { errors } = applySampleEdit(account, values, now());
+        // An edit with errors changes nothing.
+        if (errors) fail("Check the highlighted fields.", 400, errors);
+        save();
+        return { account: sampleSummary(account) };
+      },
+      remove(token, id) {
+        this.authorize(token);
+        accounts.remove(this.target(id));
+        return { ok: true, id };
+      },
+    },
     login,
     loginAsync,
     ...emailAccount,

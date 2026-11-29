@@ -9,6 +9,7 @@ import { useApp } from "../state/AppContext.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import MentorAdminSettings from "../components/MentorAdminSettings.jsx";
 import EngagementSettings from "../components/EngagementSettings.jsx";
+import SampleAccounts from "../components/SampleAccounts.jsx";
 import { formatDate, formatDateTime } from "../data/dates.js";
 // (Nov 22, round 3) Decisions read as actions, never as stored values.
 const decisionLabels = {
@@ -247,6 +248,7 @@ export default function ModerationPage() {
           </details>
         ))}
       </details>
+      <SampleAccounts />
       <details className="card panel section-gap">
         <summary>Decision history ({audit.length} latest)</summary>
         {audit.map((item) => (

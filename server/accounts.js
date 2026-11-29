@@ -182,122 +182,129 @@ export function accountControls({
       };
     },
     delete(token) {
-      const account = authenticate(token);
-      clearIntroductions(account, null, "account-deleted");
-      closeRooms(
-        account,
-        null,
-        "A participant deleted their account. This collaboration is closed.",
-      );
-      const db = getDb();
-      const oldName = account.state.accountName;
-      const startupName = account.state.profiles.founder?.startupName;
-      const oldNames = [
-        ...new Set([oldName, startupName].filter(Boolean)),
-      ].sort((a, b) => b.length - a.length);
-      const anonymise = (text) =>
-        typeof text === "string"
-          ? oldNames.reduce(
-              (value, before) => value.replaceAll(before, "Deleted account"),
-              text,
-            )
-          : text;
-      for (const owner of Object.values(db.accounts)) {
-        for (const role of ["mentor", "founder"]) {
-          for (const record of owner.state.mentorRequestsByRole?.[role] || []) {
-            if (!record.partnerId?.startsWith(account.id + ":")) continue;
-            record.name = "Deleted account";
-            for (const key of [
-              "note",
-              "problem",
-              "tried",
-              "question",
-              "desiredOutcome",
-              "links",
-              "quality",
-              "qualityReasons",
-              "sharpenedFrom",
-              "consentAt",
-              "message",
-              "safetyFlags",
-            ])
-              delete record[key];
-          }
-        }
-        for (const room of Object.values(owner.state.rooms)) {
-          const authorRole =
-            owner.id === account.id
-              ? room.role
-              : room.partnerAccountId === account.id
-                ? room.partnerRole
-                : null;
-          if (isMentorRoom(room) && authorRole) {
-            if (room.notes)
-              room.notes = room.notes.filter(
-                (note) => note.authorRole !== authorRole,
-              );
-            const deleteFeedback = (review, own) => {
-              if (!review) return;
-              for (const key of own
-                ? ["note", "testimonial", "testimonialPublic"]
-                : [
-                    "partnerNote",
-                    "partnerTestimonial",
-                    "partnerTestimonialPublic",
-                  ])
-                delete review[key];
-            };
-            deleteFeedback(room.review, room.role === authorRole);
-            for (const entry of room.mentorship.history || [])
-              deleteFeedback(entry.review, entry.role === authorRole);
-            for (const cycle of [room.cycle, ...(room.cycleHistory || [])]) {
-              const review = cycle?.reviews?.[account.id];
-              if (review) delete review.note;
-            }
-          }
-          for (const message of room.messages || []) {
-            const authoredByDeleted =
-              owner.id === account.id
-                ? message.who === "me"
-                : room.partnerAccountId === account.id &&
-                  message.who === "partner";
-            if (authoredByDeleted) {
-              message.name = "Deleted account";
-              message.initials = "?";
-            }
-          }
-        }
-        for (const activity of owner.state.activity)
-          activity.text = anonymise(activity.text);
-      }
-      db.outbox = (db.outbox || []).filter(
-        (entry) => entry.accountId !== account.id,
-      );
-      for (const entry of db.outbox) {
-        if (!entry.payload) continue;
-        if (entry.payload.text)
-          entry.payload.text = anonymise(entry.payload.text);
-        for (const item of entry.payload.items || [])
-          if (item.text) item.text = anonymise(item.text);
-      }
-      const retainedRooms = account.state.rooms;
-      for (const key of Object.keys(account))
-        if (key !== "id") delete account[key];
-      Object.assign(account, {
-        email: "",
-        salt: "",
-        passwordHash: "",
-        deletedAt: new Date().toISOString(),
-        suspended: true,
-        state: {
-          ...createInitialState(),
-          accountName: "Deleted account",
-          rooms: retainedRooms,
-        },
-      });
-      revoke(account.id);
-      save();
+      removeAccount(authenticate(token));
       return { ok: true };
     },
+    // Deletes `account` as if its owner had: closes its rooms, removes its
+    // feedback and anonymises its name elsewhere. Saves.
+    remove(account) {
+      removeAccount(account);
+    },
   };
+  function removeAccount(account) {
+    clearIntroductions(account, null, "account-deleted");
+    closeRooms(
+      account,
+      null,
+      "A participant deleted their account. This collaboration is closed.",
+    );
+    const db = getDb();
+    const oldName = account.state.accountName;
+    const startupName = account.state.profiles.founder?.startupName;
+    const oldNames = [...new Set([oldName, startupName].filter(Boolean))].sort(
+      (a, b) => b.length - a.length,
+    );
+    const anonymise = (text) =>
+      typeof text === "string"
+        ? oldNames.reduce(
+            (value, before) => value.replaceAll(before, "Deleted account"),
+            text,
+          )
+        : text;
+    for (const owner of Object.values(db.accounts)) {
+      for (const role of ["mentor", "founder"]) {
+        for (const record of owner.state.mentorRequestsByRole?.[role] || []) {
+          if (!record.partnerId?.startsWith(account.id + ":")) continue;
+          record.name = "Deleted account";
+          for (const key of [
+            "note",
+            "problem",
+            "tried",
+            "question",
+            "desiredOutcome",
+            "links",
+            "quality",
+            "qualityReasons",
+            "sharpenedFrom",
+            "consentAt",
+            "message",
+            "safetyFlags",
+          ])
+            delete record[key];
+        }
+      }
+      for (const room of Object.values(owner.state.rooms)) {
+        const authorRole =
+          owner.id === account.id
+            ? room.role
+            : room.partnerAccountId === account.id
+              ? room.partnerRole
+              : null;
+        if (isMentorRoom(room) && authorRole) {
+          if (room.notes)
+            room.notes = room.notes.filter(
+              (note) => note.authorRole !== authorRole,
+            );
+          const deleteFeedback = (review, own) => {
+            if (!review) return;
+            for (const key of own
+              ? ["note", "testimonial", "testimonialPublic"]
+              : [
+                  "partnerNote",
+                  "partnerTestimonial",
+                  "partnerTestimonialPublic",
+                ])
+              delete review[key];
+          };
+          deleteFeedback(room.review, room.role === authorRole);
+          for (const entry of room.mentorship.history || [])
+            deleteFeedback(entry.review, entry.role === authorRole);
+          for (const cycle of [room.cycle, ...(room.cycleHistory || [])]) {
+            const review = cycle?.reviews?.[account.id];
+            if (review) delete review.note;
+          }
+        }
+        for (const message of room.messages || []) {
+          const authoredByDeleted =
+            owner.id === account.id
+              ? message.who === "me"
+              : room.partnerAccountId === account.id &&
+                message.who === "partner";
+          if (authoredByDeleted) {
+            message.name = "Deleted account";
+            message.initials = "?";
+          }
+        }
+      }
+      for (const activity of owner.state.activity)
+        activity.text = anonymise(activity.text);
+    }
+    db.outbox = (db.outbox || []).filter(
+      (entry) => entry.accountId !== account.id,
+    );
+    for (const entry of db.outbox) {
+      if (!entry.payload) continue;
+      if (entry.payload.text)
+        entry.payload.text = anonymise(entry.payload.text);
+      for (const item of entry.payload.items || [])
+        if (item.text) item.text = anonymise(item.text);
+    }
+    const retainedRooms = account.state.rooms;
+    for (const key of Object.keys(account))
+      if (key !== "id") delete account[key];
+    Object.assign(account, {
+      email: "",
+      salt: "",
+      passwordHash: "",
+      deletedAt: new Date().toISOString(),
+      suspended: true,
+      state: {
+        ...createInitialState(),
+        accountName: "Deleted account",
+        rooms: retainedRooms,
+      },
+    });
+    revoke(account.id);
+    save();
+  }
 }

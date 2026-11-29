@@ -439,11 +439,12 @@ export function AppProvider({ children }) {
     [],
   );
   const lastRouteTick = useRef(null);
-  async function request(path, body) {
+  // `method` defaults to POST with a body and GET without one.
+  async function request(path, body, method = body ? "POST" : "GET") {
     let response;
     try {
       response = await fetchWithDeadline(`/api/${path}`, {
-        method: body ? "POST" : "GET",
+        method,
         headers: {
           ...(body ? { "Content-Type": "application/json" } : {}),
           ...(token.current
@@ -1060,14 +1061,14 @@ export function AppProvider({ children }) {
       dispatch({ action: "request-status", busy: false });
     }
   }
-  async function integrationRequest(path, body) {
-    if (body === undefined) return request(path);
+  async function integrationRequest(path, body, method) {
+    if (body === undefined && !method) return request(path);
     if (pending.current)
       throw new Error("Please wait for your current request to finish.");
     pending.current = true;
     dispatch({ action: "request-status", busy: true });
     try {
-      const result = await request(path, body);
+      const result = await request(path, body, method);
       if (result.state) {
         revision.current = result.revision;
         dispatch({ action: "remote", state: result.state });
