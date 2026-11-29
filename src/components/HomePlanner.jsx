@@ -70,7 +70,9 @@ export function HomeCalendar({ rooms, nameOf, slots, room: only = null }) {
   const legend = only ? [] : rooms.filter((room) => slots.has(room.id));
   return (
     <section
-      className="card home-calendar"
+      // With nothing scheduled the month stays compact, so the matches
+      // above it lead the page.
+      className={`card home-calendar${events.length ? "" : " is-empty"}`}
       aria-labelledby="home-calendar-heading"
     >
       <h2 id="home-calendar-heading" className="visually-hidden">

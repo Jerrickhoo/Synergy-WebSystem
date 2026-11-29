@@ -1238,6 +1238,9 @@ ol.stage-line {
 .home-calendar .calendar-week {
   grid-auto-rows: minmax(104px, auto);
 }
+.home-calendar.is-empty .calendar-week {
+  grid-auto-rows: minmax(var(--space-7), auto);
+}
 .home-calendar .calendar-event-buttons {
   position: absolute;
   inset: calc(var(--space-7) - var(--space-2)) var(--space-1) auto;
@@ -3475,12 +3478,9 @@ ol.stage-line {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.founder-home .top-match-reason {
-  display: none !important;
-}
-/* A mentor's tile says which need matches their expertise, so the reason
-   shows and may wrap to a second line. */
-.mentor-home .top-match-copy .top-match-reason {
+/* Each tile says why it fits: for a founder what each side gets, for a
+   mentor which need matches their expertise. It may wrap to a second line. */
+:is(.founder-home, .mentor-home) .top-match-copy .top-match-reason {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -4174,19 +4174,43 @@ ol.stage-line {
   display: flex;
   justify-content: flex-start;
 }
-.btn.end-mentorship-btn,
-#end-mentorship .mentor-request-form > .btn {
-  border-color: #ff8a80;
-  background: #ff8a80;
-  color: #3d0a06;
+/* Ending is rare and final: quiet on the page, solid only on the last
+   confirmation in the dialog. */
+.btn.end-mentorship-btn {
+  border-color: var(--danger-border);
+  background: transparent;
+  color: var(--danger-text);
 }
-.btn.end-mentorship-btn:hover:not(:disabled),
+.btn.end-mentorship-btn:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+#end-mentorship .mentor-request-form > .btn {
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  color: var(--on-accent);
+}
 #end-mentorship .mentor-request-form > .btn:hover:not(:disabled) {
-  border-color: #ff7468;
-  background: #ff7468;
+  filter: brightness(0.92);
 }
 @media (forced-colors: active) {
   .btn.end-mentorship-btn {
     border-color: ButtonText;
   }
+}
+
+/* Mentorship room: the confirmed goal is what the session is for, so it
+   reads first and largest. */
+.room-goal-confirmed p {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+/* Session prep is optional: buttons fit their label and the fields stay
+   short (a deck or a link is usually one line). */
+#room-prep .mentor-request-form > .btn {
+  justify-self: start;
+  width: auto;
+}
+#room-prep textarea {
+  min-height: var(--space-8);
 }

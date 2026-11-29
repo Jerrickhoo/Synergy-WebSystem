@@ -34,8 +34,10 @@ function TourInvite() {
         </p>
       </div>
       <div className="home-tour-actions">
+        {/* Secondary: Home's main action is the next step or See all
+            matches, and the tour shouldn't compete with it. */}
         <button
-          className="btn primary small"
+          className="btn small"
           onClick={() => onAction({ action: "open-tour" })}
         >
           Start the tour

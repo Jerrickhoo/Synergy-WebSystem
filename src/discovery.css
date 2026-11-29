@@ -136,9 +136,14 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
+/* The heading sits on the same line as the Sort by field, not beside its
+   label. */
 .discovery-page .panel-head {
-  align-items: center;
+  align-items: end;
   margin-bottom: 20px;
+}
+.discovery-page #match-count {
+  margin-bottom: var(--space-2);
 }
 .discovery-page #match-count {
   font-size: 18px;

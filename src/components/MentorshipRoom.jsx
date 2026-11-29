@@ -266,6 +266,8 @@ function PrepChecklist({ room, closed, doc = false }) {
   const { onUpload, state } = useApp();
   const prep = room.mentorship.prep;
   const shared = doc ? room.milestones.uploaded?.attachment : prep?.sharedAt;
+  const goalItem = room.milestones[goalMilestone(room)];
+  const goalConfirmed = Boolean(goalItem?.me || goalItem?.partner);
   const upcoming = mentorSessions(room)
     .filter((session) => !session.cancelledAt && !session.outcome)
     .map((session) => scheduleInstant(session).getTime())
@@ -363,7 +365,9 @@ function PrepChecklist({ room, closed, doc = false }) {
                 </>
               }
               label="Share preparation"
-              primary={!shared}
+              // The founder's main action until the goal is confirmed; after
+              // that, arranging the session is (the next-step card above).
+              primary={!shared && !goalConfirmed}
             />
           )}
         </>
@@ -1298,6 +1302,23 @@ export default function MentorshipRoom({ room }) {
           <>
             <section className="card panel" id="room-goal">
               <h2>Mentorship goal</h2>
+              {/* What the session is for leads; the request it came from
+                  follows. */}
+              {goalConfirmed && (
+                <div className="room-goal-confirmed">
+                  <h3>
+                    {[info.question, info.desiredOutcome].some(
+                      (value) =>
+                        value?.trim() === room.terms.draft.goal?.trim(),
+                    )
+                      ? "Goal (confirmed)"
+                      : "Confirmed goal"}
+                  </h3>
+                  <p className="preserve-lines">
+                    {room.terms.draft.goal || "Agree on a focus in chat."}
+                  </p>
+                </div>
+              )}
               {/* (Nov 22, round 2) Free mentoring shows no price label. */}
               {(room.payment?.amount || room.terms.draft.price || 0) > 0 && (
                 <p>
@@ -1340,30 +1361,13 @@ export default function MentorshipRoom({ room }) {
                     <p className="preserve-lines">{info[key]}</p>
                   </div>
                 ))}
-              {goalConfirmed ? (
+              {!goalConfirmed && !info.question && !info.desiredOutcome && (
                 <div>
-                  <h3>
-                    {[info.question, info.desiredOutcome].some(
-                      (value) =>
-                        value?.trim() === room.terms.draft.goal?.trim(),
-                    )
-                      ? "Goal (confirmed)"
-                      : "Confirmed goal"}
-                  </h3>
+                  <h3>Proposed goal</h3>
                   <p className="preserve-lines">
                     {room.terms.draft.goal || "Agree on a focus in chat."}
                   </p>
                 </div>
-              ) : (
-                !info.question &&
-                !info.desiredOutcome && (
-                  <div>
-                    <h3>Proposed goal</h3>
-                    <p className="preserve-lines">
-                      {room.terms.draft.goal || "Agree on a focus in chat."}
-                    </p>
-                  </div>
-                )
               )}
               {!closed &&
                 room.role === "mentor" &&
