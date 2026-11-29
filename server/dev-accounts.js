@@ -43,9 +43,9 @@ export const devAccounts = [
   },
 ];
 
-// The founder dev account starts with a verified affiliation, so it can send
-// and accept requests where verification is required, without a moderator or
-// the simulated approval.
+// Both dev accounts start with a verified affiliation, so they can send and
+// accept requests where verification is required, without a moderator or the
+// simulated approval. Mentor approval alone does not pass that check.
 const devAffiliation = (stamp) => ({
   organization: "Synergy test account",
   evidence: "Built-in dev account",
@@ -56,8 +56,8 @@ const devAffiliation = (stamp) => ({
 });
 
 // Adds any dev account that is missing. Existing ones are left alone, so work
-// done while testing survives a restart, except that a founder dev account
-// without a verified affiliation gets one. Returns the number of accounts
+// done while testing survives a restart, except that a dev account without a
+// verified affiliation gets one. Returns the number of accounts
 // added or changed.
 export function seedDevAccounts(accounts, at = Date.now()) {
   const stamp = new Date(at).toISOString();
@@ -65,11 +65,7 @@ export function seedDevAccounts(accounts, at = Date.now()) {
   for (const dev of devAccounts) {
     const existing = accounts[dev.id];
     if (existing) {
-      if (
-        existing.devAccount &&
-        dev.role === "founder" &&
-        existing.affiliation?.status !== "verified"
-      ) {
+      if (existing.devAccount && existing.affiliation?.status !== "verified") {
         existing.affiliation = devAffiliation(stamp);
         added += 1;
       }
@@ -101,7 +97,7 @@ export function seedDevAccounts(accounts, at = Date.now()) {
       salt,
       passwordHash: scryptSync(devPassword, salt, 64).toString("hex"),
       emailVerifiedAt: stamp,
-      ...(dev.role === "founder" && { affiliation: devAffiliation(stamp) }),
+      affiliation: devAffiliation(stamp),
       notificationPreferences: { ...defaultPreferences },
       state,
     };
