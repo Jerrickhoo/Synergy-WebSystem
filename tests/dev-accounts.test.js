@@ -71,3 +71,42 @@ test("where verification is required, the dev mentor can accept the dev founder'
   }).state;
   assert.ok(accepted.rooms[accepted.activeRoomId]);
 });
+
+test("with dev accounts turned off, saved dev accounts cannot sign in or stay signed in", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "synergy-dev-accounts-"));
+  const file = join(dir, "workspace.json");
+  t.after(() => rmSync(dir, { recursive: true }));
+  const founder = devAccounts.find((account) => account.role === "founder");
+  const credentials = { email: founder.email, password: devPassword };
+
+  const on = createWorkspace(file, { demoMode: false, devAccounts: true });
+  const { token } = on.login(credentials);
+  on.close();
+
+  const off = createWorkspace(file, { demoMode: false, devAccounts: false });
+  t.after(() => off.close());
+  assert.throws(
+    () => off.login(credentials),
+    (error) => error.status === 401,
+  );
+  assert.throws(
+    () => off.get(token, "founder"),
+    (error) => error.status === 403,
+  );
+  // Other people no longer find the dev mentor in Matches.
+  const person = off.login(
+    {
+      firstName: "Real",
+      lastName: "Founder",
+      email: "real@example.com",
+      password: "private-password",
+      role: "founder",
+    },
+    true,
+  );
+  const mentors = person.state.directory?.mentors || [];
+  assert.equal(
+    mentors.some((mentor) => mentor.id.startsWith("dev-mentor")),
+    false,
+  );
+});

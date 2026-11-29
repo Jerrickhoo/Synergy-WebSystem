@@ -43,11 +43,11 @@ services:
       # README.md.
       - key: SYNERGY_SHOWCASE_PROFILES
         value: "true"
-      # Adds the test logins startup@gmail.com and mentor@gmail.com (password
-      # 123123123, see server/dev-accounts.js) at start-up, already verified.
-      # They never receive email.
+      # Off: the test logins in server/dev-accounts.js have a public password,
+      # so the live site neither adds them nor lets saved ones sign in. Set
+      # "true" only for a short test, then back to "false".
       - key: SYNERGY_DEV_ACCOUNTS
-        value: "true"
+        value: "false"
       # Comma-separated emails of password accounts that moderate, including
       # approving verification requests. Set in Render's Environment tab.
       - key: SYNERGY_ADMIN_EMAILS

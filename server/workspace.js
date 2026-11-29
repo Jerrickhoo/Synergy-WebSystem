@@ -753,6 +753,11 @@ export function createWorkspace(file, options = {}) {
   }
   if (options.showcaseProfiles && seedShowcase(db.accounts, now())) save();
   if (options.devAccounts && seedDevAccounts(db.accounts, now())) save();
+  // With SYNERGY_DEV_ACCOUNTS off, dev accounts already saved stay in the
+  // data but cannot sign in, keep a session or appear in Matches, since their
+  // password is public. Turning it back on restores them.
+  const retiredDevAccount = (account) =>
+    Boolean(account?.devAccount && !options.devAccounts);
 
   const event = (account, role, text, roomId, extra = {}) => {
     const time = now();
@@ -1360,6 +1365,7 @@ export function createWorkspace(file, options = {}) {
       !other.deletedAt &&
       (!other.demo || (account.demo && other.demoSample && options.demoMode)) &&
       !other.suspended &&
+      !retiredDevAccount(other) &&
       other.profileVisible !== false &&
       !account.blockedAccounts?.includes(other.id) &&
       !other.blockedAccounts?.includes(account.id)
@@ -1609,7 +1615,7 @@ export function createWorkspace(file, options = {}) {
       fail("Please sign in to continue.", 401);
     }
     const account = db.accounts[session.id];
-    if (!account || account.suspended)
+    if (!account || account.suspended || retiredDevAccount(account))
       fail(
         "This account is unavailable. Contact the workspace moderator.",
         403,
@@ -1617,7 +1623,7 @@ export function createWorkspace(file, options = {}) {
     return account;
   }
   function openSession(account) {
-    if (account.suspended)
+    if (account.suspended || retiredDevAccount(account))
       fail(
         "This account is unavailable. Contact the workspace moderator.",
         403,
@@ -1682,7 +1688,8 @@ export function createWorkspace(file, options = {}) {
         scryptSync(values.password, account?.salt || "unknown-account", 64);
       if (
         !account ||
-        !timingSafeEqual(candidate, Buffer.from(account.passwordHash, "hex"))
+        !timingSafeEqual(candidate, Buffer.from(account.passwordHash, "hex")) ||
+        retiredDevAccount(account)
       )
         fail("Email or password is incorrect.", 401, {
           password: "Email or password is incorrect.",
