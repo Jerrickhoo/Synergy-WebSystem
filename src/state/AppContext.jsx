@@ -183,6 +183,18 @@ const reducer = (state, payload) =>
       draft.integrations = { ...draft.integrations, ...payload.integrations };
     } else if (payload.action === "restore-error") {
       draft.connectionError = payload.message;
+    } else if (payload.action === "room-task") {
+      // A task saved or deleted through /api/rooms/:id/tasks, shown before
+      // the next workspace refresh brings the rest of the room.
+      const room = draft.rooms?.[payload.roomId];
+      if (room) {
+        const id = payload.removed || payload.task.id;
+        const others = (room.tasks || []).filter((task) => task.id !== id);
+        const at = (room.tasks || []).findIndex((task) => task.id === id);
+        if (!payload.removed)
+          others.splice(at < 0 ? others.length : at, 0, { ...payload.task });
+        room.tasks = others;
+      }
     } else if (payload.action === "restore") {
       Object.assign(draft, payload.state, {
         restoring: false,
@@ -1154,6 +1166,65 @@ export function AppProvider({ children }) {
       dispatch({ action: "request-status", busy: false });
     }
   }
+  // Tasks and action items through their REST routes (server/rest.js): POST
+  // adds one, PATCH changes the fields sent and DELETE removes one. `version`
+  // is the one this tab has, so a change made meanwhile by the other person
+  // is refused (409) instead of overwritten. The saved task shows at once;
+  // the rest of the room (milestone progress, Updates) follows with a
+  // refresh. Errors show like a form's, under `scope`.
+  async function taskRequest({
+    roomId,
+    taskId,
+    method,
+    values,
+    version,
+    scope,
+    trigger,
+  }) {
+    if (pending.current) return false;
+    pending.current = true;
+    const control = trigger instanceof HTMLButtonElement ? trigger : null;
+    control?.setAttribute("data-pending", "");
+    dispatch({ action: "request-status", busy: true });
+    const query = new URLSearchParams({ role: state.role });
+    if (method === "DELETE" && version) query.set("version", String(version));
+    const path = `rooms/${encodeURIComponent(roomId)}/tasks${
+      taskId ? `/${encodeURIComponent(taskId)}` : ""
+    }?${query}`;
+    let saved = false;
+    let stale = false;
+    try {
+      const result = await request(
+        path,
+        method === "DELETE" ? undefined : { ...values, version },
+        method,
+      );
+      dispatch({
+        action: "room-task",
+        roomId,
+        task: result.task,
+        removed: result.deleted,
+      });
+      if (result.message) notify(result.message);
+      saved = true;
+    } catch (error) {
+      // Changed or deleted by the other person: fetch what they did.
+      stale = error.status === 409 || error.status === 404;
+      dispatch({
+        action: "request-error",
+        message: error.message || "Could not save. Please try again.",
+        fields: error.fields,
+        scope,
+        connectionIssue: error.connectionIssue,
+      });
+    } finally {
+      pending.current = false;
+      control?.removeAttribute("data-pending");
+      dispatch({ action: "request-status", busy: false });
+    }
+    if (saved || stale) refreshNow.current?.();
+    return saved;
+  }
   async function onUpload(event) {
     event.preventDefault();
     if (pending.current) return;
@@ -1293,6 +1364,7 @@ export function AppProvider({ children }) {
         onAction,
         onSubmit,
         integrationRequest,
+        taskRequest,
         // Fetch the workspace now (after a change made outside /api/action).
         refreshWorkspace: () => refreshNow.current?.(),
         accountEmailRequest,

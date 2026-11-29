@@ -27,7 +27,7 @@ const fields = {
   ],
 };
 const roleNames = { founder: "Startups", mentor: "Mentors" };
-const displayName = (account) =>
+export const displayName = (account) =>
   account.role === "founder" ? account.profile.startupName : account.name;
 const summary = (account) =>
   account.role === "founder"
@@ -145,7 +145,9 @@ function EditForm({ account, working, onSave, onCancel }) {
   );
 }
 
-function Row({
+// One sample person with Edit and Delete. Moderation lists them under a role
+// heading (h3); Matches lists your own under its section heading (h2).
+export function SampleRow({
   account,
   isNew,
   working,
@@ -153,14 +155,16 @@ function Row({
   setEditing,
   onSave,
   onDelete,
+  headingLevel = 4,
 }) {
   const [confirming, setConfirming] = useState(false);
   const name = displayName(account);
+  const Heading = `h${headingLevel}`;
   return (
     <li className={`sample-row${isNew ? " is-new" : ""}`}>
       <div className="sample-row-head">
         <div className="sample-row-text">
-          <h4>{name}</h4>
+          <Heading className="sample-row-name">{name}</Heading>
           <p className="muted">
             {summary(account)}
             {account.role === "founder" && ` · led by ${account.name}`}
@@ -376,7 +380,7 @@ export default function SampleAccounts() {
             {list.length ? (
               <ul className="sample-list">
                 {list.map((account) => (
-                  <Row
+                  <SampleRow
                     key={account.id}
                     account={account}
                     isNew={fresh.has(account.id)}

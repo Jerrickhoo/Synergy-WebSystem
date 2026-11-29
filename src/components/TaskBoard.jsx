@@ -13,7 +13,7 @@ const columns = [
 ];
 
 export default function TaskBoard({ room, partner }) {
-  const { state, onSubmit, integrationRequest, notify } = useApp();
+  const { state, taskRequest } = useApp();
   const [editor, setEditor] = useState(null);
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
@@ -61,21 +61,19 @@ export default function TaskBoard({ room, partner }) {
       )?.focus(),
     );
   }
-  async function mutate(form, task, values = {}) {
-    try {
-      const result = await integrationRequest("action", {
-        form,
-        role: state.role,
-        activeRoomId: room.id,
-        id: task.id,
-        values: { ...task, ...values },
-      });
-      notify(result.state.toast);
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  // Every change goes to /api/rooms/:id/tasks (server/rest.js): POST adds,
+  // PATCH changes the fields sent, DELETE removes. The version this card was
+  // read with goes too, so the other person's newer change isn't overwritten.
+  const save = (method, task, values, trigger) =>
+    taskRequest({
+      roomId: room.id,
+      taskId: task.id,
+      method,
+      values,
+      version: task.version,
+      scope: task.id ? "task-update" : "task-create",
+      trigger,
+    });
   const founderId =
     room.role === "founder" ? state.accountId : room.partnerAccountId;
   const founderName =
@@ -158,7 +156,19 @@ export default function TaskBoard({ room, partner }) {
           data-form={editor.id ? "task-update" : "task-create"}
           data-id={editor.id}
           onSubmit={async (event) => {
-            if (await onSubmit(event)) closeEditor();
+            event.preventDefault();
+            const values = Object.fromEntries(
+              new FormData(event.currentTarget),
+            );
+            if (
+              await save(
+                editor.id ? "PATCH" : "POST",
+                editor,
+                values,
+                event.nativeEvent.submitter,
+              )
+            )
+              closeEditor();
           }}
         >
           <FormErrors scope={editor.id ? "task-update" : "task-create"} />
@@ -181,7 +191,6 @@ export default function TaskBoard({ room, partner }) {
               <Icon name="close" />
             </button>
           </div>
-          <input type="hidden" name="version" value={editor.version || ""} />
           <div className="field">
             <label htmlFor="task-title">
               {mentoring ? "Action item" : "Task title"}
@@ -308,9 +317,12 @@ export default function TaskBoard({ room, partner }) {
                 type="button"
                 className="link-btn task-delete"
                 disabled={state.busy || closed}
-                onClick={async () => {
+                onClick={async (event) => {
                   if (!deletePrompt) setDeletePrompt(true);
-                  else if (await mutate("task-delete", editor)) closeEditor();
+                  else if (
+                    await save("DELETE", editor, undefined, event.currentTarget)
+                  )
+                    closeEditor();
                 }}
               >
                 {deletePrompt ? "Confirm delete" : `Delete ${noun}`}
@@ -337,7 +349,7 @@ export default function TaskBoard({ room, partner }) {
                 const task = tasks.find((item) => item.id === dragging);
                 setDragging("");
                 if (droppable && task && task.status !== status && !state.busy)
-                  await mutate("task-update", task, { status });
+                  await save("PATCH", task, { status });
               }}
             >
               <div className="task-column-heading">
@@ -445,7 +457,7 @@ export default function TaskBoard({ room, partner }) {
                             value={status}
                             disabled={closed || state.busy}
                             onChange={(event) =>
-                              mutate("task-update", task, {
+                              save("PATCH", task, {
                                 status: event.target.value,
                               })
                             }

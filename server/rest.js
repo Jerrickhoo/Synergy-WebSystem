@@ -12,6 +12,12 @@
 //   GET   /api/rooms                your rooms, newest activity first
 //   GET   /api/rooms/:id            one room
 //   POST  /api/rooms/:id/messages   send a message in a room
+//   GET   /api/rooms/:id/tasks      a room's tasks (action items in a
+//                                   mentorship room)
+//   POST  /api/rooms/:id/tasks      add one
+//   GET   /api/rooms/:id/tasks/:taskId     read one
+//   PATCH /api/rooms/:id/tasks/:taskId     change the fields sent
+//   DELETE /api/rooms/:id/tasks/:taskId    delete one
 //   GET   /api/notifications        your Updates (?unread=true for unread)
 //   PATCH /api/notifications/:id    mark one read: { "read": true }
 //   GET   /api/holidays             public holidays (Nager.Date) for
@@ -46,11 +52,71 @@ const routes = [
   ["rooms", /^\/api\/rooms$/, ["GET"]],
   ["room", /^\/api\/rooms\/([0-9A-Za-z-]{1,80})$/, ["GET"]],
   ["messages", /^\/api\/rooms\/([0-9A-Za-z-]{1,80})\/messages$/, ["POST"]],
+  ["tasks", /^\/api\/rooms\/([0-9A-Za-z-]{1,80})\/tasks$/, ["GET", "POST"]],
+  [
+    "task",
+    /^\/api\/rooms\/([0-9A-Za-z-]{1,80})\/tasks\/([0-9A-Za-z-]{1,80})$/,
+    ["GET", "PATCH", "DELETE"],
+  ],
   ["notifications", /^\/api\/notifications$/, ["GET"]],
   ["notification", /^\/api\/notifications\/([0-9A-Za-z-]{1,80})$/, ["PATCH"]],
   ["holidayCountries", /^\/api\/holidays\/countries$/, ["GET"]],
   ["holidays", /^\/api\/holidays$/, ["GET"]],
 ];
+
+// What a task's owner can set. The workspace checks the values (title length,
+// status, priority, owner, due date, milestone) as it does for the app.
+const taskFields = [
+  "title",
+  "description",
+  "status",
+  "priority",
+  "assignee",
+  "dueDate",
+  "milestoneId",
+];
+const newTask = {
+  description: "",
+  status: "todo",
+  priority: "normal",
+  assignee: "",
+  dueDate: "",
+  milestoneId: "",
+};
+
+// The task fields in a POST or PATCH body ({ "title": "…" } or
+// { "values": { "title": "…" } }) and the version it was based on.
+function taskInput(input) {
+  const values = input.values ?? input;
+  if (!values || typeof values !== "object" || Array.isArray(values))
+    fail('Send the task fields, like { "title": "…" }.');
+  const changes = Object.fromEntries(
+    Object.entries(values).filter(
+      ([key]) => !["role", "version"].includes(key),
+    ),
+  );
+  const errors = {};
+  for (const [key, value] of Object.entries(changes))
+    if (!taskFields.includes(key)) errors[key] = "Not a task field.";
+    else if (typeof value !== "string") errors[key] = "Use text.";
+  const version = taskVersion(input.version ?? values.version, errors);
+  if (Object.keys(errors).length)
+    fail("Check the highlighted task fields.", 400, errors);
+  return { changes, version };
+}
+
+// The version a change was based on, if one was sent. The workspace answers
+// 409 when the task has changed since then, so nobody overwrites a change
+// they haven't seen; without one, the change applies to the latest version.
+function taskVersion(value, errors) {
+  if (value === undefined || value === null) return undefined;
+  const version = Number(value);
+  if (value === "" || !Number.isSafeInteger(version) || version < 1) {
+    errors.version = "Use the version number the task was read with.";
+    return undefined;
+  }
+  return version;
+}
 
 // A room as listed: who it's with, what kind, where it stands.
 function roomSummary(room, partners) {
@@ -85,7 +151,7 @@ export async function restRoute({
   const match = routes
     .map(([name, pattern, methods, others = []]) => {
       const found = pattern.exec(url.pathname);
-      return found && { name, id: found[1], methods, others };
+      return found && { name, id: found[1], taskId: found[2], methods, others };
     })
     .find(Boolean);
   if (!match) return null;
@@ -94,9 +160,10 @@ export async function restRoute({
   if (!methods.includes(req.method)) return notAllowed([...methods, ...others]);
   if (req.method !== "GET" && foreignOrigin())
     return reply(403, { error: "Use the same origin as the workspace." });
-  let id;
+  let id, taskId;
   try {
     id = match.id && decodeURIComponent(match.id);
+    taskId = match.taskId && decodeURIComponent(match.taskId);
   } catch {
     fail("Invalid id.");
   }
@@ -277,6 +344,85 @@ export async function restRoute({
         result.state.formErrors?.fields,
       );
     return reply(201, { roomId: id, message: after.messages.at(-1) });
+  }
+
+  if (name === "tasks" || name === "task") {
+    const input = ["POST", "PATCH"].includes(req.method)
+      ? await readJson()
+      : {};
+    const role = roleFrom(input.role) ?? queryRole;
+    const state = view(role);
+    const room = state.rooms[id];
+    if (!room || room.role !== state.role)
+      fail("That room isn't one of yours.", 404);
+    // Mentorship rooms call them action items.
+    const noun = room.type === "mentorship" ? "action item" : "task";
+    const tasks = room.tasks || [];
+    if (name === "tasks" && req.method === "GET")
+      return reply(200, { role: state.role, roomId: id, tasks });
+    const task = taskId ? tasks.find((item) => item.id === taskId) : null;
+    if (name === "task" && !task) fail(`That ${noun} isn't in this room.`, 404);
+    if (req.method === "GET") return reply(200, { roomId: id, task });
+    // The same room commands the app used to send through /api/action, so
+    // membership, closed rooms and every field rule are checked in one place.
+    const run = (form, values) => {
+      const { state: after } = workspace.act(token, {
+        role: state.role,
+        form,
+        activeRoomId: id,
+        ...(task && { id: task.id }),
+        values,
+      });
+      if (after.formErrors)
+        fail(
+          after.toast || `Check the ${noun}.`,
+          422,
+          after.formErrors.fields || {},
+        );
+      return after;
+    };
+    if (req.method === "DELETE") {
+      const errors = {};
+      const version = taskVersion(
+        url.searchParams.get("version") ?? undefined,
+        errors,
+      );
+      if (errors.version) fail(errors.version, 400, errors);
+      const after = run("task-delete", {
+        version: String(version ?? task.version),
+      });
+      return reply(200, { roomId: id, deleted: task.id, message: after.toast });
+    }
+    const { changes, version } = taskInput(input);
+    if (req.method === "POST") {
+      if (!changes.title?.trim())
+        fail(`Give the ${noun} a title.`, 400, {
+          title: "Write what needs to happen.",
+        });
+      const before = new Set(tasks.map((item) => item.id));
+      const after = run("task-create", { ...newTask, ...changes });
+      const created = (after.rooms[id]?.tasks || []).find(
+        (item) => !before.has(item.id),
+      );
+      if (!created) fail(after.toast || `The ${noun} wasn't added.`, 422);
+      return reply(201, { roomId: id, task: created, message: after.toast });
+    }
+    // PATCH: fields not sent keep their saved value.
+    if (!Object.keys(changes).length)
+      fail(`Send at least one ${noun} field to change.`);
+    const saved = Object.fromEntries(
+      taskFields.map((key) => [key, String(task[key] ?? "")]),
+    );
+    const after = run("task-update", {
+      ...saved,
+      ...changes,
+      version: String(version ?? task.version),
+    });
+    return reply(200, {
+      roomId: id,
+      task: after.rooms[id].tasks.find((item) => item.id === task.id),
+      message: after.toast,
+    });
   }
 
   if (name === "notifications") {

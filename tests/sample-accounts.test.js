@@ -514,6 +514,34 @@ test("anyone adds a few private sample people that only they see in Matches", as
       .length,
     3,
   );
+  // The owner edits one, under the same rules as any profile.
+  const edited = await call(
+    "PUT",
+    `sample-accounts/${first.id}`,
+    { values: { name: "Renamed Person", bio: "Changed by its owner" } },
+    alex,
+  );
+  assert.equal(edited.status, 200);
+  assert.equal(edited.result.account.name, "Renamed Person");
+  assert.equal(edited.result.account.profile.bio, "Changed by its owner");
+  assert.ok(edited.result.account.private);
+  assert.equal(
+    (
+      await call(
+        "PUT",
+        `sample-accounts/${first.id}`,
+        { values: { bio: "   " } },
+        alex,
+      )
+    ).status,
+    400,
+  );
+  // The change shows in Alex's Matches.
+  assert.ok(
+    (await browse(alex)).items.some(({ person }) =>
+      JSON.stringify(person).includes("Changed by its owner"),
+    ),
+  );
   assert.equal(
     (await call("DELETE", `sample-accounts/${first.id}`, undefined, alex))
       .status,

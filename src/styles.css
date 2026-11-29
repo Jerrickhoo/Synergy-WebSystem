@@ -102,7 +102,7 @@
 .sample-row-text {
   min-width: 0;
 }
-.sample-row h4 {
+.sample-row-name {
   margin: 0;
   font-size: var(--text-md);
   text-wrap: balance;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../state/AppContext.jsx";
 import SelectField from "./SelectField.jsx";
+import { SampleRow, displayName } from "./SampleAccounts.jsx";
 
 const nouns = {
   founder: ["startup", "startups"],
@@ -11,7 +12,8 @@ const noun = (role, count) => nouns[role][count === 1 ? 0 : 1];
 // Adds people from the public DummyJSON users API (POST /api/sample-accounts,
 // see server/sample-accounts.js) so Matches has someone to try. They're
 // private to this account: nobody else sees them, they can't sign in, and
-// they accept requests through Simulate acceptance.
+// they accept requests through Simulate acceptance. Their owner lists them
+// (GET), edits one (PUT) and deletes one or all of them (DELETE).
 export default function SamplePeople() {
   const { state, integrationRequest, notify, refreshWorkspace } = useApp();
   const mentor = state.role === "mentor";
@@ -20,6 +22,9 @@ export default function SamplePeople() {
   const [mine, setMine] = useState(null);
   const [limit, setLimit] = useState(20);
   const [working, setWorking] = useState("");
+  const [listOpen, setListOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [fresh, setFresh] = useState(() => new Set());
   useEffect(() => {
     let stopped = false;
     integrationRequest("sample-accounts")
@@ -49,10 +54,52 @@ export default function SamplePeople() {
         visibility: "private",
       });
       setMine((current) => [...accounts, ...(current || [])]);
+      setFresh(new Set(accounts.map((account) => account.id)));
       refreshWorkspace();
       notify(
         `Added ${accounts.length} ${noun(importRole, accounts.length)} from DummyJSON to your Matches.`,
       );
+    } catch {
+      // integrationRequest has already shown what went wrong.
+    } finally {
+      setWorking("");
+    }
+  }
+  // Field errors from a refused edit go back to the form, beside each field.
+  async function save(account, values) {
+    if (working) return null;
+    setWorking(`save:${account.id}`);
+    try {
+      const { account: updated } = await integrationRequest(
+        `sample-accounts/${account.id}`,
+        { values },
+        "PUT",
+      );
+      setMine((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setEditing(null);
+      refreshWorkspace();
+      notify(`Saved ${displayName(updated)}.`);
+      return null;
+    } catch (error) {
+      return error.fields || null;
+    } finally {
+      setWorking("");
+    }
+  }
+  async function remove(account) {
+    if (working) return;
+    setWorking(`delete:${account.id}`);
+    try {
+      await integrationRequest(
+        `sample-accounts/${account.id}`,
+        undefined,
+        "DELETE",
+      );
+      setMine((current) => current.filter((item) => item.id !== account.id));
+      refreshWorkspace();
+      notify(`Deleted ${displayName(account)}.`);
     } catch {
       // integrationRequest has already shown what went wrong.
     } finally {
@@ -135,6 +182,18 @@ export default function SamplePeople() {
           <button
             type="button"
             className="link-btn"
+            aria-expanded={listOpen}
+            aria-controls="sample-people-list"
+            onClick={() => {
+              setListOpen(!listOpen);
+              setEditing(null);
+            }}
+          >
+            {listOpen ? "Hide them" : "Edit or delete them"}
+          </button>{" "}
+          <button
+            type="button"
+            className="link-btn"
             onClick={removeAll}
             disabled={Boolean(working) || state.busy}
             aria-busy={working === "remove"}
@@ -142,9 +201,26 @@ export default function SamplePeople() {
             {working === "remove" && (
               <span className="spinner" aria-hidden="true" />
             )}
-            Remove them
+            Remove all
           </button>
         </p>
+      )}
+      {listOpen && mine?.length > 0 && (
+        <ul id="sample-people-list" className="sample-list">
+          {mine.map((account) => (
+            <SampleRow
+              key={account.id}
+              account={account}
+              isNew={fresh.has(account.id)}
+              working={working}
+              editing={editing === account.id}
+              setEditing={setEditing}
+              onSave={save}
+              onDelete={remove}
+              headingLevel={3}
+            />
+          ))}
+        </ul>
       )}
     </section>
   );

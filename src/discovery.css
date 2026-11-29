@@ -608,7 +608,7 @@
   font-size: var(--text-lg);
   text-wrap: balance;
 }
-.sample-people p {
+.sample-people > p {
   margin: 0;
   max-width: 64ch;
   color: var(--muted);

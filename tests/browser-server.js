@@ -43,8 +43,27 @@ const holidayFetch = async (url) => {
       : [],
   );
 };
+// Sample people without the network: six DummyJSON users, one company each.
+const sampleFetch = async () =>
+  Response.json({
+    users: [
+      ["Emily", "Johnson", "Engineering"],
+      ["Michael", "Williams", "Marketing"],
+      ["Sophia", "Brown", "Accounting"],
+      ["James", "Davis", "Sales"],
+      ["Emma", "Miller", "Support"],
+      ["Olivia", "Wilson", "Training"],
+    ].map(([firstName, lastName, department], index) => ({
+      id: index + 1,
+      firstName,
+      lastName,
+      university: "Test University",
+      company: { name: `${lastName} Labs`, title: "Team lead", department },
+    })),
+  });
 const api = createApi({
   holidayFetch,
+  sampleFetch,
   config: {
     ...config,
     mentorApprovalRequired: process.env.SYNERGY_TEST_MENTOR_APPROVAL === "true",

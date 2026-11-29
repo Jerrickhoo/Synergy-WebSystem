@@ -10,6 +10,8 @@ import { configuration } from "../server/config.js";
 import { decode } from "../src/state/serialization.js";
 import { matchQueryString, parseMatchQuery } from "../src/data/match-query.js";
 import { defaultMatchFilters } from "../src/data/filters.js";
+import { devAccounts, devPassword } from "../server/dev-accounts.js";
+import { mentorRequestValues } from "./mentor-request-fixtures.js";
 
 const profile = {
   bio: "Student budgeting tools",
@@ -20,12 +22,12 @@ const profile = {
   teamSize: "3",
 };
 
-async function fixture(t, { demo = false, users = [] } = {}) {
+async function fixture(t, { demo = false, users = [], dev = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "synergy-rest-"));
   const config = {
     ...configuration({ SYNERGY_DEMO_MODE: demo ? "true" : "false" }),
     file: join(dir, "workspace.sqlite"),
-    devAccounts: false,
+    devAccounts: dev,
   };
   const handler = createApi({
     file: config.file,
@@ -304,7 +306,8 @@ test("GET and PUT /api/profile change only profile fields and report invalid one
   assert.equal(removed.allow, "GET, PUT, POST");
 });
 
-test("rooms, messages and Updates as resources", async (t) => {
+// Two founders with an exchange room between them.
+async function exchangeRoom(t) {
   const { call, signup } = await fixture(t);
   const alex = await signup("Alex", profile);
   const blair = await signup("Blair", {
@@ -333,7 +336,17 @@ test("rooms, messages and Updates as resources", async (t) => {
     },
     blair.token,
   );
-  const roomId = accepted.result.state.activeRoomId;
+  return {
+    call,
+    signup,
+    alex,
+    blair,
+    roomId: accepted.result.state.activeRoomId,
+  };
+}
+
+test("rooms, messages and Updates as resources", async (t) => {
+  const { call, alex, blair, roomId } = await exchangeRoom(t);
   const rooms = await call("GET", "rooms", undefined, alex.token);
   assert.equal(rooms.status, 200);
   assert.equal(rooms.result.rooms.length, 1);
@@ -434,6 +447,263 @@ test("rooms, messages and Updates as resources", async (t) => {
     ).status,
     404,
   );
+});
+
+test("a room's tasks are created, read, updated and deleted as a resource", async (t) => {
+  const { call, signup, alex, blair, roomId } = await exchangeRoom(t);
+  const tasks = `rooms/${roomId}/tasks`;
+  const empty = await call("GET", tasks, undefined, alex.token);
+  assert.equal(empty.status, 200);
+  assert.deepEqual(empty.result.tasks, []);
+
+  // Create: only the title is needed; the rest takes the board's defaults.
+  const created = await call(
+    "POST",
+    tasks,
+    { title: "Write the onboarding survey" },
+    alex.token,
+  );
+  assert.equal(created.status, 201);
+  const task = created.result.task;
+  assert.equal(task.title, "Write the onboarding survey");
+  assert.equal(task.status, "todo");
+  assert.equal(task.priority, "normal");
+  assert.equal(task.version, 1);
+  assert.equal(created.result.message, "Task added to the board.");
+
+  // Read: both people in the room see it.
+  const listed = await call("GET", tasks, undefined, blair.token);
+  assert.deepEqual(
+    listed.result.tasks.map((item) => item.id),
+    [task.id],
+  );
+  const one = await call("GET", `${tasks}/${task.id}`, undefined, blair.token);
+  assert.equal(one.status, 200);
+  assert.equal(one.result.task.title, "Write the onboarding survey");
+
+  // Update: fields not sent keep their value, and the version goes up.
+  const moved = await call(
+    "PATCH",
+    `${tasks}/${task.id}`,
+    { status: "doing", assignee: blair.accountId, version: 1 },
+    blair.token,
+  );
+  assert.equal(moved.status, 200);
+  assert.equal(moved.result.task.status, "doing");
+  assert.equal(moved.result.task.assignee, blair.accountId);
+  assert.equal(moved.result.task.title, "Write the onboarding survey");
+  assert.equal(moved.result.task.version, 2);
+  // A change based on the old version is refused, not applied over Blair's.
+  const stale = await call(
+    "PATCH",
+    `${tasks}/${task.id}`,
+    { priority: "high", version: 1 },
+    alex.token,
+  );
+  assert.equal(stale.status, 409);
+  // Without a version it applies to the latest.
+  const latest = await call(
+    "PATCH",
+    `${tasks}/${task.id}`,
+    { values: { priority: "high" } },
+    alex.token,
+  );
+  assert.equal(latest.result.task.priority, "high");
+  assert.equal(latest.result.task.status, "doing");
+
+  // Delete, also refused for an old version.
+  assert.equal(
+    (
+      await call(
+        "DELETE",
+        `${tasks}/${task.id}?version=1`,
+        undefined,
+        alex.token,
+      )
+    ).status,
+    409,
+  );
+  const deleted = await call(
+    "DELETE",
+    `${tasks}/${task.id}?version=3`,
+    undefined,
+    alex.token,
+  );
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.result.deleted, task.id);
+  assert.deepEqual(
+    (await call("GET", tasks, undefined, alex.token)).result.tasks,
+    [],
+  );
+  assert.equal(
+    (await call("GET", `${tasks}/${task.id}`, undefined, alex.token)).status,
+    404,
+  );
+
+  // Someone outside the room can't see or change its tasks.
+  const casey = await signup("Casey", profile);
+  assert.equal((await call("GET", tasks, undefined, casey.token)).status, 404);
+  assert.equal(
+    (await call("POST", tasks, { title: "Not mine" }, casey.token)).status,
+    404,
+  );
+  assert.equal((await call("GET", tasks)).status, 401);
+});
+
+test("the task routes explain bad input", async (t) => {
+  const { call, alex, roomId } = await exchangeRoom(t);
+  const tasks = `rooms/${roomId}/tasks`;
+  const missing = await call("POST", tasks, { status: "todo" }, alex.token);
+  assert.equal(missing.status, 400);
+  assert.ok(missing.result.fields.title);
+  const wrong = await call(
+    "POST",
+    tasks,
+    { title: "Plan", colour: "red", priority: 3, version: "x" },
+    alex.token,
+  );
+  assert.equal(wrong.status, 400);
+  assert.deepEqual(Object.keys(wrong.result.fields).sort(), [
+    "colour",
+    "priority",
+    "version",
+  ]);
+  // The workspace's own rules still apply.
+  const status = await call(
+    "POST",
+    tasks,
+    { title: "Plan", status: "someday" },
+    alex.token,
+  );
+  assert.equal(status.status, 400);
+  assert.match(status.result.error, /valid task status/);
+  const long = await call(
+    "POST",
+    tasks,
+    { title: "x".repeat(161) },
+    alex.token,
+  );
+  assert.equal(long.status, 400);
+  const { task } = (await call("POST", tasks, { title: "Plan" }, alex.token))
+    .result;
+  assert.equal(
+    (await call("PATCH", `${tasks}/${task.id}`, {}, alex.token)).status,
+    400,
+  );
+  assert.equal(
+    (await call("PATCH", `${tasks}/missing-task`, { title: "x" }, alex.token))
+      .status,
+    404,
+  );
+  const put = await call(
+    "PUT",
+    `${tasks}/${task.id}`,
+    { title: "x" },
+    alex.token,
+  );
+  assert.equal(put.status, 405);
+  assert.equal(put.allow, "GET, PATCH, DELETE");
+  assert.equal(
+    (
+      await call(
+        "DELETE",
+        `${tasks}/${task.id}?version=0`,
+        undefined,
+        alex.token,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await call("POST", tasks, { title: "Plan" }, alex.token, {
+        Origin: "https://elsewhere.example",
+      })
+    ).status,
+    403,
+  );
+});
+
+test("in a mentorship room the founder owns action items and only they finish one", async (t) => {
+  const { call } = await fixture(t, { dev: true });
+  // The dev founder and the dev mentor (approved, with finished profiles).
+  const login = async (role) => {
+    const dev = devAccounts.find((account) => account.role === role);
+    const { result } = await call("POST", "login", {
+      email: dev.email,
+      password: devPassword,
+    });
+    return { token: result.token, accountId: result.state.accountId };
+  };
+  const founder = await login("founder");
+  const mentor = await login("mentor");
+  await call(
+    "POST",
+    "action",
+    {
+      role: "founder",
+      action: "send-request",
+      id: `${mentor.accountId}:mentor`,
+      values: mentorRequestValues,
+    },
+    founder.token,
+  );
+  const accepted = await call(
+    "POST",
+    "action",
+    {
+      role: "mentor",
+      action: "accept-request",
+      id: `${founder.accountId}:founder`,
+    },
+    mentor.token,
+  );
+  const roomId = accepted.result.state.activeRoomId;
+  assert.ok(roomId);
+  const tasks = (role) => `rooms/${roomId}/tasks?role=${role}`;
+  const task = (id, role) => `rooms/${roomId}/tasks/${id}?role=${role}`;
+
+  // The mentor adds one; the founder owns it whoever is named.
+  const created = await call(
+    "POST",
+    tasks("mentor"),
+    { title: "Interview five students", assignee: mentor.accountId },
+    mentor.token,
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.result.message, "Action item added.");
+  assert.equal(created.result.task.kind, "action");
+  assert.equal(created.result.task.assignee, founder.accountId);
+  const { id } = created.result.task;
+  assert.deepEqual(
+    (
+      await call("GET", tasks("founder"), undefined, founder.token)
+    ).result.tasks.map((item) => item.id),
+    [id],
+  );
+
+  // Only the founder marks it done.
+  assert.equal(
+    (await call("PATCH", task(id, "mentor"), { status: "done" }, mentor.token))
+      .status,
+    403,
+  );
+  const done = await call(
+    "PATCH",
+    task(id, "founder"),
+    { status: "done" },
+    founder.token,
+  );
+  assert.equal(done.status, 200);
+  assert.equal(done.result.task.status, "done");
+  const gone = await call(
+    "GET",
+    task("missing-item", "founder"),
+    undefined,
+    founder.token,
+  );
+  assert.equal(gone.status, 404);
+  assert.equal(gone.result.error, "That action item isn't in this room.");
 });
 
 test("a preview account's own DummyJSON people show in its Matches and accept through Simulate acceptance", async (t) => {
