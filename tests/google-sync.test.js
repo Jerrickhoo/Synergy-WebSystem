@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 // midnight to 8am still fall on the previous UTC day.
 process.env.TZ = "Asia/Manila";
 
-const { connectGoogle, syncGoogleCalendar, syncGoogleTasks } =
+const { calendarOnly, connectGoogle, syncGoogleCalendar, syncGoogleTasks } =
   await import("../src/data/google-sync.js");
 
 // An in-memory stand-in for the Google Tasks and Calendar APIs.
@@ -132,5 +132,19 @@ test("before 8am in Manila, yesterday's events stay in Google as a record", asyn
   assert.deepEqual(
     [...google.events.values()].map((event) => event.summary).sort(),
     ["Due: Scope", "Meeting with Fairtab"],
+  );
+});
+
+test("a task sent to Google Tasks gets no duplicate all-day event", () => {
+  const events = [
+    { id: "r1:session:0", kind: "session", date: "2026-12-02" },
+    { id: "r1:milestone:scope", kind: "milestone", date: "2026-12-03" },
+    { id: "r1:task:mine", kind: "task", date: "2026-12-03" },
+    // Assigned to the partner, so it is not in this person's Google Tasks.
+    { id: "r1:task:theirs", kind: "task", date: "2026-12-04" },
+  ];
+  assert.deepEqual(
+    calendarOnly(events, ["r1:task:mine", "r1:next:Book"]).map((e) => e.id),
+    ["r1:session:0", "r1:milestone:scope", "r1:task:theirs"],
   );
 });

@@ -232,6 +232,16 @@ export async function syncGoogleTasks(tasks) {
   return counts;
 }
 
+// Google Calendar already shows Google Tasks with a due date, so a task
+// sent there gets no all-day event of its own. Other dated items stay, such
+// as milestones and tasks that belong to the partner.
+export const calendarOnly = (events, taskIds) => {
+  const sent = new Set(taskIds);
+  return events.filter(
+    (event) => !(event.kind === "task" && sent.has(event.id)),
+  );
+};
+
 // events: [{ id, title, date: "YYYY-MM-DD", start?: Date, minutes?, link }]
 // Timed events (sessions and meetings) keep their time; due dates are
 // all-day events that don't show you as busy.

@@ -3,6 +3,7 @@ import { useApp } from "../state/AppContext.jsx";
 import Icon from "./Icon.jsx";
 import { calendarEvents, localDateKey } from "../data/planning.js";
 import {
+  calendarOnly,
   connectGoogle,
   googleConnected,
   preloadGoogle,
@@ -30,9 +31,9 @@ const roomLink = (room, tab) =>
   `${window.location.origin}${window.location.pathname}#/rooms/${encodeURIComponent(room.id)}${tab ? `?tab=${encodeURIComponent(tab)}` : ""}`;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-// Copies "Your tasks" to a Synergy list in Google Tasks, and every dated
-// item on the Home calendar (sessions, meetings, milestone and task due
-// dates) to Google Calendar. Signing in to Google happens in Google's own
+// Copies "Your tasks" to a Synergy list in Google Tasks, and the other dated
+// items on the Home calendar (sessions, meetings, milestone due dates) to
+// Google Calendar, which already shows Google tasks on their due dates. Signing in to Google happens in Google's own
 // pop-up; nothing about the Google account is stored by Synergy.
 export default function GoogleSync({ tasks, nameOf }) {
   const { state, notify } = useApp();
@@ -46,19 +47,21 @@ export default function GoogleSync({ tasks, nameOf }) {
       if (!googleConnected()) await connectGoogle(clientId);
       // A room's next step gets a new Google task whenever the step
       // changes, so the finished one is ticked off rather than renamed.
-      const taskCounts = await syncGoogleTasks(
-        tasks.map((task) => ({
-          id:
-            task.tab === "tasks"
-              ? task.id
-              : `${task.id}:${encodeURIComponent(task.title).slice(0, 120)}`,
-          title: `${task.title} — ${task.who}`,
-          due: task.due || "",
-          link: roomLink(task.room, task.tab),
-        })),
-      );
+      const googleTasks = tasks.map((task) => ({
+        id:
+          task.tab === "tasks"
+            ? task.id
+            : `${task.id}:${encodeURIComponent(task.title).slice(0, 120)}`,
+        title: `${task.title} — ${task.who}`,
+        due: task.due || "",
+        link: roomLink(task.room, task.tab),
+      }));
+      const taskCounts = await syncGoogleTasks(googleTasks);
       const today = localDateKey(new Date());
-      const events = calendarEvents(state)
+      const events = calendarOnly(
+        calendarEvents(state),
+        googleTasks.map((task) => task.id),
+      )
         .filter((event) => event.room && event.date >= today)
         .map((event) => {
           const name = nameOf(event.room);
