@@ -10,25 +10,13 @@ Use Node.js 24+ and run `npm install` followed by `npm run dev`. For a built pre
 
 ## Render
 
-1. Commit and push the reviewed source, including `render.yaml`, to the repository connected to Render.
-2. Create or update a Blueprint using `render.yaml`. It configures one free Node service in Singapore, so no payment card is needed. The free plan has no persistent disk: accounts and uploads reset on every deploy or restart, and the service sleeps when idle (the first request after a quiet spell can time out at Netlify's proxy; retry once it wakes). For lasting data, switch to a paid plan with a 1 GB disk as described in `render.yaml` and review the hosting charges first.
-3. The Blueprint runs real accounts (`SYNERGY_DEMO_MODE=false`) with Brevo email. When asked, enter `BREVO_API_KEY` and `EMAIL_FROM` (a verified Brevo sender); Render generates `BREVO_WEBHOOK_SECRET`. Then register the Brevo webhook described under Mentorship email at `https://synergy-prototype.netlify.app/api/email/brevo-webhook`, with that generated secret as the bearer token. `SYNERGY_ADMIN_EMAILS` is optional and lists local password accounts allowed to moderate. For a demo-only service, set `SYNERGY_DEMO_MODE=true` and remove the email variables.
-4. The build runs `npm ci --include=dev && npm run build`; startup runs `npm start`. The server binds to `0.0.0.0:$PORT` in production and uses `/api/health` for readiness.
-5. Check both roles, refresh, sign-out and the collaboration flows you will present on the resulting HTTPS URL.
+The live site is `https://synergy-websystem.onrender.com`. One free Render web service serves both the site and the API, and Firestore keeps the accounts and uploads. [FIREBASE.md](FIREBASE.md) covers the one-time setup, deploying changes and the free plans' limits.
 
-Accounts and uploads live together under `/var/data`. Keep one server instance and one writer per database. Use persistent storage; a static deployment of `dist/` cannot run the local API or preserve work. Updating this repository does not automatically update an existing hosted service's environment settings.
+The Blueprint ([render.yaml](../../render.yaml)) builds with `npm ci --include=dev && npm run build` and starts with `npm start`. The server binds to `0.0.0.0:$PORT` in production and uses `/api/health` for readiness. It runs real accounts (`SYNERGY_DEMO_MODE=false`) with Brevo email; register the Brevo webhook at `https://synergy-websystem.onrender.com/api/email/brevo-webhook`, with Render's generated `BREVO_WEBHOOK_SECRET` as the bearer token. `SYNERGY_ADMIN_EMAILS` lists the password accounts allowed to moderate. For a demo-only service, set `SYNERGY_DEMO_MODE=true` and remove the email variables.
 
-## Netlify frontend
+Keep one server instance: it is the only writer to Firestore. A static deployment of `dist/` cannot run the API or keep work. Updating this repository does not update an existing service's environment settings. After a deploy, check both roles, refresh, sign-out and the collaboration flows you will present.
 
-`https://synergy-prototype.netlify.app` serves the built frontend. `netlify.toml` proxies `/api/*` to the Render service at `https://synergy-prototype-api.onrender.com`, so the browser stays on one origin and the existing CSP and sessions work unchanged. The Render service must list the Netlify URL in `SYNERGY_ALLOWED_ORIGINS` (set in `render.yaml`) or every sign-in and change is rejected with 403.
-
-1. Deploy the Render service first and confirm its URL matches the proxy target in `netlify.toml`. Render appends a suffix when a service name is taken; update `netlify.toml` if it did.
-2. Run `netlify deploy --build --prod --site synergy-prototype`.
-3. Open the Netlify URL and sign in as each role.
-
-Keep the Render service on a paid instance: a free instance sleeps when idle, and its cold start exceeds Netlify's proxy timeout. Every visitor reaches Render through Netlify's proxy, so the 30-per-minute sign-in limit is shared across visitors.
-
-To work on the frontend against the hosted accounts, set `SYNERGY_API_TARGET=https://synergy-prototype-api.onrender.com` in a local `.env` and restart `npm run dev`. The dev server then proxies `/api` to Render instead of running the local API, so anything done on localhost changes the hosted data.
+To work on the frontend against the live accounts, set `SYNERGY_API_TARGET=https://synergy-websystem.onrender.com` in a local `.env` and restart `npm run dev`. The dev server then proxies `/api` to Render instead of running the local API, so anything done on localhost changes the live data.
 
 ## Google Calendar and Tasks sync
 
@@ -36,10 +24,10 @@ To work on the frontend against the hosted accounts, set `SYNERGY_API_TARGET=htt
 
 1. In Google Cloud Console, create a project, enable the **Google Calendar API** and the **Google Tasks API**, and set up the OAuth consent screen (External, with the `calendar.events` and `tasks` scopes).
 2. While the app is in Testing, add each tester's Google account (including evaluators) under Test users. Unlisted accounts are refused until the app is verified by Google.
-3. Create an OAuth client ID of type **Web application** with these Authorized JavaScript origins: `https://synergy-prototype.netlify.app` and `http://localhost:5173`. No client secret is used.
+3. Create an OAuth client ID of type **Web application** with these Authorized JavaScript origins: `https://synergy-websystem.onrender.com` and `http://localhost:5173`. No client secret is used.
 4. Set `GOOGLE_CLIENT_ID` to that client ID on Render (and in a local `.env` when running the local API). Without it, the button explains that Google sync is not set up.
 
-The Content-Security-Policy in `netlify.toml` and `server/start.js` allows Google's sign-in script (`accounts.google.com/gsi`) and API host (`www.googleapis.com`) for this.
+The Content-Security-Policy in `server/start.js` allows Google's sign-in script (`accounts.google.com/gsi`) and API host (`www.googleapis.com`) for this.
 
 ## Storage and operations
 

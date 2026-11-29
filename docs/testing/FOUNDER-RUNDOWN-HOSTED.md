@@ -1,6 +1,6 @@
 # Founder rundown script: hosted site
 
-A start-to-finish pass through the hosted Synergy site (synergy-prototype.netlify.app) as a startup founder: create a real account, confirm your email, set up the startup, get verified, find help, complete a mentorship and a founder exchange, then come back later. It takes about 45 minutes.
+A start-to-finish pass through the hosted Synergy site (synergy-websystem.onrender.com) as a startup founder: create a real account, confirm your email, set up the startup, get verified, find help, complete a mentorship and a founder exchange, then come back later. It takes about 45 minutes.
 
 This is the hosted version of [FOUNDER-RUNDOWN.md](FOUNDER-RUNDOWN.md). For the mentor side, see [MENTOR-RUNDOWN-HOSTED.md](MENTOR-RUNDOWN-HOSTED.md). The hosted site uses real accounts and real email, so this run also covers sign-up email and verification. The people you work with are fictional sample accounts that respond on their own, so you can finish the run alone.
 
@@ -34,7 +34,7 @@ This run was written for the old showcase profiles, which have been replaced by 
 
 ## Act 1: Create an account and set up the startup (about 8 min)
 
-1. Open https://synergy-prototype.netlify.app. On _Sign in to Synergy_, select **Create an account**.
+1. Open https://synergy-websystem.onrender.com. On _Sign in to Synergy_, select **Create an account**.
 
 2. On _Create your account_, fill First name, Last name, Email and a password of at least 8 characters. Set **I'm here as a** to **Startup founder** and select **Create account**.
 

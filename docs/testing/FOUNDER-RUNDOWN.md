@@ -111,4 +111,4 @@ One row per friction point, error or confusing moment. Severity is **Blocker** (
 
 ## Hosted site
 
-The hosted site (synergy-prototype.netlify.app) runs with real accounts and real email. Use [FOUNDER-RUNDOWN-HOSTED.md](FOUNDER-RUNDOWN-HOSTED.md) there: it adds sign-up email and verification, and uses the showcase profiles and **Simulate approval** so one person can finish the run.
+The hosted site (synergy-websystem.onrender.com) runs with real accounts and real email. Use [FOUNDER-RUNDOWN-HOSTED.md](FOUNDER-RUNDOWN-HOSTED.md) there: it adds sign-up email and verification, and uses the showcase profiles and **Simulate approval** so one person can finish the run.

@@ -216,10 +216,13 @@ export function createApi({
             url.searchParams.get("key"),
           ),
         );
-      // Sample accounts, moderators only (server/sample-accounts.js):
-      //   GET    /api/sample-accounts       list them
+      // Sample accounts (server/sample-accounts.js). Anyone signed in adds a
+      // few private ones, shown only in their own Matches, and sees and
+      // changes only those; moderators also add and manage ones for everyone.
+      //   GET    /api/sample-accounts       list the ones you manage
       //   GET    /api/sample-accounts/:id   read one
-      //   POST   /api/sample-accounts       { role, count } imports from DummyJSON
+      //   POST   /api/sample-accounts       { role, count, visibility }
+      //                                     imports from DummyJSON
       //   PUT    /api/sample-accounts/:id   edit name and profile fields
       //   DELETE /api/sample-accounts/:id   delete one
       const sampleRoute =

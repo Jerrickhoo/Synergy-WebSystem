@@ -1,6 +1,6 @@
 # Mentor rundown script: hosted site
 
-A start-to-finish pass through the hosted Synergy site (synergy-prototype.netlify.app) as a mentor: create a real account, apply to mentor, get approved, set your limits, help one startup you reach out to and one founder who asks you, then come back later. It takes about 50 minutes, plus 10 for the optional rejection check in Act 8.
+A start-to-finish pass through the hosted Synergy site (synergy-websystem.onrender.com) as a mentor: create a real account, apply to mentor, get approved, set your limits, help one startup you reach out to and one founder who asks you, then come back later. It takes about 50 minutes, plus 10 for the optional rejection check in Act 8.
 
 This is the mentor companion to [FOUNDER-RUNDOWN-HOSTED.md](FOUNDER-RUNDOWN-HOSTED.md). Unlike the founder run, it needs a second account. A moderator has to approve every mentor application, and the server won't let anyone approve their own. Act 3 has a simulated approval shortcut, but use the helper as the moderator when you can, because that tests the real flow. The second account also plays a real founder in Act 6, so you see a request arrive in your inbox.
 
@@ -41,7 +41,7 @@ Keep the [Findings log](#findings-log) open the whole time. Record every spot wh
 
 ## Act 1: Create an account (about 5 min)
 
-1. In the **Mentor** window, open https://synergy-prototype.netlify.app. On _Sign in to Synergy_, select **Create an account**.
+1. In the **Mentor** window, open https://synergy-websystem.onrender.com. On _Sign in to Synergy_, select **Create an account**.
 
 2. On _Create your account_, fill First name "Sam", Last name "Ortega", your mentor email and a password of at least 8 characters. Set **I'm here as a** to **Mentor** and select **Create account**.
 

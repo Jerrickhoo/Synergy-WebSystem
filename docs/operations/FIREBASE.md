@@ -1,6 +1,6 @@
 # Deployment: Render and Firestore
 
-Synergy-WebSystem runs on two free services. One Render web service serves both the site and the API, and Firebase Firestore (Spark plan) holds all data, uploads included. Without Firestore, Render's free plan would wipe every account and upload on each deploy or restart. [DEPLOYMENT.md](DEPLOYMENT.md) still covers local runs, backups and the Synergy-HCI deployment.
+Synergy-WebSystem runs on two free services. One Render web service serves both the site and the API, and Firebase Firestore (Spark plan) holds all data, uploads included. Without Firestore, Render's free plan would wipe every account and upload on each deploy or restart. [DEPLOYMENT.md](DEPLOYMENT.md) covers local runs, backups, email and payments.
 
 | Part                   | Where                                                                            | Code                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
