@@ -1004,6 +1004,17 @@ export function createMentorshipRooms({
       );
       const accepted = command === "simulate-upgrade-acceptance";
       const label = mentorFormat(upgrade.format).label;
+      // A priced upgrade waits for the founder's payment, and a fictional
+      // founder never pays, so it can't be simulated.
+      const price =
+        mentor.state.profiles.mentor.formats?.find(
+          (item) => item.id === upgrade.format,
+        )?.price || 0;
+      need(
+        !accepted || !price,
+        `${counterpartName} is fictional and can't pay for ${label}. Set its price to 0 under Payouts in Settings to try this upgrade here.`,
+        409,
+      );
       const reply = replyToUpgrade(room, accepted, mentor, role);
       if (accepted) info.upgradeSimulated = true;
       partnerUpdate(

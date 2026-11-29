@@ -64,9 +64,9 @@ Each other format can be finished the same way. Every step the founder would tak
   2. **Simulate the next check-in taking place** once for each check-in.
   3. Submit your cycle review, then **Simulate founder's cycle review**, then **Finish**.
 - **Office Hours:** open a slot in **Calendar**, select **Simulate a founder booking this slot**, then **Simulate the session taking place**. If you cancel the booked session, **Simulate founder booking another slot** books your next open one.
-- **Upgrade:** after a delivered answer or a held session, propose an upgrade, then choose **Simulate acceptance** or **Simulate decline**.
+- **Upgrade:** after a delivered answer or a held session, propose an upgrade, then choose **Simulate acceptance** or **Simulate decline**. An upgrade to a format you priced can only be declined here, because a fictional founder can't pay; use two accounts to try a paid upgrade.
 
-When Requests is empty, **Get another sample request** brings one in. In chat and action items, a note reminds you that fictional founders don't reply.
+When Requests is empty, **Get another sample request** brings one in, in a format you offer. In chat and action items, a note reminds you that fictional founders don't reply.
 
 Mentors can also reach out first: **Startups** in the sidebar lists startups ranked by the needs you can help with, and **Simulate acceptance** opens a room that starts from the startup's own goal.
 

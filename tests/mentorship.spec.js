@@ -81,15 +81,13 @@ async function checkLayout(page, name, testInfo, axe = true) {
     name: "Dismiss notification",
     exact: true,
   });
-  if (await dismiss.isVisible()) {
-    try {
-      await dismiss.click({ timeout: 1500 });
-    } catch (error) {
-      // A success toast may expire between the visibility check and click.
-      // Keep real dismissal failures visible, but do not wait for a new toast.
-      if (await dismiss.isVisible()) throw error;
-    }
-  }
+  // A toast would cover the page being checked. A success toast can expire
+  // mid-click, and a loaded WebKit run can take over 1.5 s to click, so allow
+  // either, then require it gone. Error toasts never expire, so a dismissal
+  // that doesn't work still fails here.
+  if (await dismiss.isVisible())
+    await dismiss.click({ timeout: 5000 }).catch(() => {});
+  await expect(dismiss).toBeHidden({ timeout: 7000 });
   for (const width of [1440, 768, 390, 360]) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 });
     await page.evaluate(() => {

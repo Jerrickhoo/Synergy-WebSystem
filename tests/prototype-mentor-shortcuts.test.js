@@ -185,6 +185,33 @@ test("simulate-upgrade-decline: the fictional founder declines and the format st
   assert.equal(room.mentorship.upgrade, undefined);
 });
 
+// R-3: a priced upgrade waits for a payment a fictional founder never makes.
+test("simulate-upgrade-acceptance is refused for an upgrade the mentor priced", (t) => {
+  const { run, accept } = previewMentor(t);
+  run({ form: "accept-guidelines", values: { version: 2 } });
+  run({ action: "start-payout-setup" });
+  run({
+    action: "set-format-price",
+    values: { format: "single-session", price: 150000 },
+  });
+  const { act } = accept("quick-ask");
+  act({ action: "deliver-answer", values: { answer: "Charge per term." } });
+  act({ action: "propose-upgrade", values: { format: "single-session" } });
+  assert.throws(
+    () => act({ action: "simulate-upgrade-acceptance" }),
+    (error) =>
+      error.status === 409 &&
+      /is fictional and can't pay for Single Session\. Set its price to 0 under Payouts in Settings/.test(
+        error.message,
+      ),
+  );
+  // Nothing changed, and the proposal can still be declined.
+  const room = act({ action: "simulate-upgrade-decline" });
+  assert.equal(room.terms.draft.format, "quick-ask");
+  assert.equal(room.mentorship.upgrade, undefined);
+  assert.equal(room.payment, undefined);
+});
+
 test("upgrade simulations are refused with a real founder", (t) => {
   const { founder, mentor } = realMentor(t).roomFor("quick-ask");
   mentor({ action: "deliver-answer", values: { answer: "Charge per term." } });
@@ -398,6 +425,68 @@ test("simulate-sample-request adds a request from a free sample founder", (t) =>
   );
   assert.equal(again.length, 1);
   assert.equal(again[0].format, "quick-ask");
+});
+
+// R-2: a preview that doesn't offer every format gets requests it can accept.
+test("simulate-sample-request brings only formats the mentor offers", (t) => {
+  const { run, view } = previewMentor(t);
+  const capacity = (formats) =>
+    run({
+      form: "mentor-capacity",
+      values: {
+        maxMentees: "5",
+        monthlyHours: "10",
+        maxOpenAsync: "3",
+        responseDays: "3",
+        timeZone: "UTC",
+        ...Object.fromEntries(formats.map((id) => [`format-${id}`, "on"])),
+      },
+    });
+  const decline = (format) => {
+    const request = view().mentorRequests.find(
+      (entry) => entry.format === format && entry.status === "pending",
+    );
+    run({
+      action: "decline-request",
+      id: request.partnerId,
+      requestId: request.id,
+      values: { reason: "not-a-fit" },
+    });
+    return request;
+  };
+  // Like a preview made before the four sample requests: no Quick Ask.
+  capacity(["doc-review", "single-session", "ongoing-advisory"]);
+  decline("quick-ask");
+  // Its sample founder is free, but only asks for Quick Ask.
+  assert.throws(
+    () => run({ action: "simulate-sample-request" }),
+    (error) =>
+      error.status === 409 &&
+      error.message.endsWith(
+        "Finish one first, or turn on Quick Ask in Mentoring settings.",
+      ),
+  );
+  const session = decline("single-session");
+  const pending = run({ action: "simulate-sample-request" })
+    .mentorRequests.filter(({ status }) => status === "pending")
+    .map(({ partnerId, format }) => [partnerId, format]);
+  assert.ok(pending.every(([, format]) => format !== "quick-ask"));
+  assert.ok(
+    pending.some(
+      ([partnerId, format]) =>
+        partnerId === session.partnerId && format === "single-session",
+    ),
+  );
+  // With no sample format offered, it says which to turn on.
+  capacity(["office-hours"]);
+  decline("single-session");
+  assert.throws(
+    () => run({ action: "simulate-sample-request" }),
+    (error) =>
+      error.status === 409 &&
+      error.message ===
+        "Sample requests ask for Quick Ask, Doc/Pitch Review, Single Session, or Ongoing Advisory. Turn one on in Mentoring settings to get one.",
+  );
 });
 
 test("simulate-sample-request is refused for a real mentor", (t) => {

@@ -2231,13 +2231,29 @@ export function createWorkspace(file, options = {}) {
         "Sample requests are available only to prototype preview mentors.",
         403,
       );
+    // Only formats the mentor offers, so the request can be accepted. Older
+    // previews may not offer every sample format.
+    const offered = mentorUsage(account.state).offeredFormats;
+    const usable = samples.filter((sample) => offered.includes(sample.format));
+    const turnOn = new Intl.ListFormat("en", { type: "disjunction" }).format(
+      samples
+        .filter((sample) => !offered.includes(sample.format))
+        .map((sample) => mentorFormat(sample.format).label),
+    );
+    if (!usable.length)
+      fail(
+        `Sample requests ask for ${turnOn}. Turn one on in Mentoring settings to get one.`,
+        409,
+      );
     if (
-      !samples.some((sample) =>
+      !usable.some((sample) =>
         mentorRequests.seedSampleRequest(account, sample),
       )
     )
       fail(
-        "Every sample founder already has a request or open room with you. Finish one first.",
+        usable.length === samples.length
+          ? "Every sample founder already has a request or open room with you. Finish one first."
+          : `Every sample founder for the formats you offer already has a request or open room with you. Finish one first, or turn on ${turnOn} in Mentoring settings.`,
         409,
       );
     account.state.toast = "A new sample request arrived.";

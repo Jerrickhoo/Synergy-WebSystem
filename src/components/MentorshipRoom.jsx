@@ -650,8 +650,17 @@ function AdvisoryCycle({ room, partner }) {
 }
 
 function Upgrade({ room, partner }) {
+  const { state } = useApp();
   const format = mentorFormat(roomFormat(room));
   const proposal = room.mentorship.upgrade;
+  // A fictional founder can't pay, so a priced upgrade can't be accepted for
+  // them. Only the mentor's own prices are known here; sample mentors are free.
+  const proposalLabel = proposal && mentorFormat(proposal.format)?.label;
+  const pricedUpgrade =
+    room.role === "mentor" &&
+    proposal &&
+    (state.profiles.mentor.formats?.find((item) => item.id === proposal.format)
+      ?.price || 0) > 0;
   if (
     !format.upgradeTo.length ||
     (!room.mentorship.deliveredAt && !room.milestones.held?.me) ||
@@ -676,12 +685,18 @@ function Upgrade({ room, partner }) {
           // answer can be simulated.
           partner?.prototypePartner ? (
             <PrototypeShortcut
-              note={`${partner.name} is a fictional ${room.role === "founder" ? "mentor" : "founder"}. Simulate their answer to your upgrade.`}
+              note={
+                pricedUpgrade
+                  ? `${partner.name} is a fictional founder and can't pay for ${proposalLabel}. Set its price to 0 under Payouts in Settings to simulate acceptance.`
+                  : `${partner.name} is a fictional ${room.role === "founder" ? "mentor" : "founder"}. Simulate their answer to your upgrade.`
+              }
             >
               <div className="mentor-request-controls">
-                <RoomAction action="simulate-upgrade-acceptance">
-                  Simulate acceptance
-                </RoomAction>
+                {!pricedUpgrade && (
+                  <RoomAction action="simulate-upgrade-acceptance">
+                    Simulate acceptance
+                  </RoomAction>
+                )}
                 <RoomAction action="simulate-upgrade-decline">
                   Simulate decline
                 </RoomAction>
