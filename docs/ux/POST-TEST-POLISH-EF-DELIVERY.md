@@ -67,4 +67,4 @@ Local methods, machine-readable results and captures are in ignored `output/play
 
 The clean-source check is a source-only copy of this uncommitted tree, not a claim that these changes are already committed or pushed. Local checks used Node 25.8.1; the unchanged CI configuration targets Node 24 on Linux and was not executed remotely. Browser automation uses desktop engines/emulated widths. The 200% check is CSS scaling/reflow, not verification of browser zoom shortcuts. Accessible labels/states and keyboard behavior were checked, but no manual screen-reader speech session, physical-device testing or hosted production review was performed. Those are verification limits, not deferred implementation tickets.
 
-All E–F acceptance criteria and the roadmap completion gate are closed. The independent Supabase migration plan remains proposed.
+All E–F acceptance criteria and the roadmap completion gate are closed.

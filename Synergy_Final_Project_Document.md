@@ -253,7 +253,7 @@ Ordinary local accounts use password verification with salted scrypt hashes. Ses
 - **Working locally.** Discovery, structured free mentoring, request decisions, room delivery, and saved activity run in the workspace. Approval, referral, capacity recovery, and blind review visibility were also checked by targeted Chromium tests. The supported synchronous formats provide scheduling and room controls for recording what happens in a session. The meeting itself uses an external call link.
 - **Partially implemented or externally dependent.** Email has a local outbox and a configurable Brevo adapter. The verified workspace used the stub, and live deliverability and hosted operation remain unverified. Fit scores are explainable heuristics. Their relationship to real engagement outcomes remains unmeasured.
 - **Simulated.** **Prototype role** sign-in and **Simulate acceptance** use test identities or fictional counterparts. Paid mentoring includes simulated checkout, payout, and refund states. The paired Quick Ask walkthrough used two independent ordinary local sessions with prepared test profiles.
-- **Planned.** The v1.1 implementation record lists live payment-provider integration and release checks as future work. The architecture roadmap describes a possible Supabase migration. The reviewed application uses the Node.js and SQLite workspace.
+- **Planned.** The v1.1 implementation record lists live payment-provider integration and release checks as future work. The reviewed application uses the Node.js and SQLite workspace.
 
 [Evidence needed: if a hosted MVP is submitted, provide the deployment URL, verified commit, test date, and panel access instructions.]
 

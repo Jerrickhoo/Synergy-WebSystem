@@ -1,6 +1,6 @@
 # UX roadmap completion audit
 
-Audit date: October 30, 2026. Scope: [UX-IMPROVEMENT-ROADMAP.md](UX-IMPROVEMENT-ROADMAP.md), phases 0–6 and required feedback F01–F18. The Supabase migration roadmap is separate and was not included in the UX completion claim.
+Audit date: October 30, 2026. Scope: [UX-IMPROVEMENT-ROADMAP.md](UX-IMPROVEMENT-ROADMAP.md), phases 0–6 and required feedback F01–F18.
 
 Compared each requirement with its source implementation, tests, phase reports and local review artifacts. Completion means the required local prototype scope is delivered; conditional alternatives and optional extensions are listed separately below.
 
@@ -56,6 +56,6 @@ These are not implemented and are not required for roadmap completion:
 - User-uploaded avatars: the required scope is local sample images and fallback handling.
 - A time-grid Week view: the selected scope is Month and Agenda.
 - Structured mentor capacity/availability, conflict detection, proposed/confirmed session states, cancellation policies, private notes and recurring-series exceptions.
-- External calendar/booking integrations or a Supabase migration: these are outside this UX roadmap.
+- External calendar/booking integrations: these are outside this UX roadmap.
 
 Existing room snapshots and moderator-edited templates retain their saved content. Mentorship template v2 applies to new rooms using the built-in default. Role previews browse fictional profiles; separate local password accounts demonstrate reciprocal collaboration.

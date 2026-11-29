@@ -1,6 +1,6 @@
 # Post-test polish: phase A baseline and design rules
 
-Reviewed October 30, 2026. This is phase A of the [post-test roadmap](POST-TEST-POLISH-ROADMAP.md), also called phase 0 in the implementation request. Phase B is phase 1. The earlier numbered UX roadmap is already delivered; the Supabase roadmap is outside this task.
+Reviewed October 30, 2026. This is phase A of the [post-test roadmap](POST-TEST-POLISH-ROADMAP.md), also called phase 0 in the implementation request. Phase B is phase 1. The earlier numbered UX roadmap is already delivered.
 
 The baseline used the existing uncommitted working tree at HEAD `841532fecc1f9839b2abdb2fb73d6279f6ab8dad`, Chromium at 1440×900 and 360/390px mobile widths, and a separate `.data/polish-ab-review.sqlite` database. Founder and Mentor previews were created through the normal login. Working accounts and uploads were preserved. Initial unit tests (69), formatting and production build passed.
 
