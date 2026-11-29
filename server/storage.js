@@ -12,6 +12,29 @@ import { dirname, join, basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { encode, decode } from "../src/state/serialization.js";
 const empty = () => ({ version: 1, revision: 0, accounts: {}, reports: [] });
+
+// The last committed workspace, from a storage cache of encoded records
+// ("account:<id>" and "meta:<field>"), without reading the disk. The
+// workspace rolls back to it when an action is refused or a save fails, so a
+// save never has to copy the whole workspace first. A record `live` still
+// holds unchanged is kept as it is; only changed records are decoded, and a
+// refused action has usually changed none.
+export function restoreSnapshot(cached, live = {}) {
+  const snapshot = empty();
+  for (const [key, value] of cached) {
+    const split = key.indexOf(":");
+    const id = key.slice(split + 1);
+    const account = key.slice(0, split) === "account";
+    const current = account ? live.accounts?.[id] : live[id];
+    const item =
+      current !== undefined && encode(current) === value
+        ? current
+        : decode(value);
+    if (account) snapshot.accounts[id] = item;
+    else snapshot[id] = item;
+  }
+  return snapshot;
+}
 const sqliteFile = (file) => /\.(sqlite|db)$/i.test(file);
 
 function readSqlite(database) {
@@ -37,14 +60,25 @@ export function readWorkspaceSnapshot(file) {
 }
 
 export function createStorage(file) {
-  if (!sqliteFile(file))
+  if (!sqliteFile(file)) {
+    // The text last read or written, to roll back to even when the file
+    // can't be read (the write that failed may be why).
+    let last = encode(empty());
     return {
-      load: () => (existsSync(file) ? readWorkspaceSnapshot(file) : empty()),
+      load() {
+        const snapshot = existsSync(file)
+          ? readWorkspaceSnapshot(file)
+          : empty();
+        last = encode(snapshot);
+        return snapshot;
+      },
+      restore: () => decode(last),
       commit(snapshot) {
         const temporary = `${file}.${randomUUID()}.tmp`;
+        const text = encode(snapshot);
         try {
           mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(temporary, encode(snapshot), { mode: 0o600 });
+          writeFileSync(temporary, text, { mode: 0o600 });
           for (let attempt = 0; ; attempt++) {
             try {
               renameSync(temporary, file);
@@ -66,6 +100,7 @@ export function createStorage(file) {
           }
           throw error;
         }
+        last = text;
       },
       health() {
         if (existsSync(file)) readWorkspaceSnapshot(file);
@@ -74,6 +109,7 @@ export function createStorage(file) {
       revision: () => null,
       close() {},
     };
+  }
   mkdirSync(dirname(file), { recursive: true });
   const database = new DatabaseSync(file);
   database.exec(
@@ -109,6 +145,7 @@ export function createStorage(file) {
         throw error;
       }
     },
+    restore: (live) => restoreSnapshot(cached, live),
     // The revision on disk, which another server sharing the file may have
     // moved on.
     revision: () => Number(revision.get()?.value || 0),

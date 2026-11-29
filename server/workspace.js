@@ -509,7 +509,6 @@ export function createWorkspace(file, options = {}) {
     db.mentorConfig ? { ...mentorConfig, ...db.mentorConfig } : mentorConfig;
   db.files ||= {};
   const hash = (value) => createHash("sha256").update(value).digest("hex");
-  let committed = clone(db);
   // Another server can share this database (for example `npm run dev` beside
   // `npm start`). Before acting, pick up whatever it committed, so this
   // server's next save starts from the current revision instead of being
@@ -521,7 +520,6 @@ export function createWorkspace(file, options = {}) {
     if (fresh.version !== 1 || !fresh.accounts) return false;
     fresh.files ||= {};
     db = fresh;
-    committed = clone(db);
     return true;
   }
   // Drop unsaved changes and take what storage holds, after a hosted save was
@@ -530,8 +528,27 @@ export function createWorkspace(file, options = {}) {
     const fresh = storage.load();
     fresh.files ||= {};
     db = fresh;
-    committed = clone(db);
   }
+  // Undo the changes a refused or failed action made in memory. Storage
+  // already keeps the last committed workspace (SQLite and Firestore in their
+  // caches), so saves don't copy the whole workspace to be able to undo;
+  // only a refusal pays for rebuilding it.
+  function rollback() {
+    const fresh = storage.restore ? storage.restore(db) : storage.load();
+    fresh.files ||= {};
+    db = fresh;
+  }
+  // Told the new revision after every save (server/events.js pushes it to
+  // open browser tabs, which then fetch what changed).
+  const listeners = new Set();
+  const announce = () => {
+    for (const listener of listeners)
+      try {
+        listener(db.revision);
+      } catch (error) {
+        console.error(error);
+      }
+  };
   const save = () => {
     try {
       for (const { state } of Object.values(db.accounts)) {
@@ -560,11 +577,11 @@ export function createWorkspace(file, options = {}) {
       const expected = db.revision;
       db.revision += 1;
       storage.commit(db, expected);
-      committed = clone(db);
     } catch (error) {
-      db = clone(committed);
+      rollback();
       throw error;
     }
+    announce();
   };
 
   const onboarding = createMentorOnboarding({
@@ -1610,9 +1627,17 @@ export function createWorkspace(file, options = {}) {
     return {
       state,
       revision: db.revision,
-      refreshKey: `${db.revision}:${state.role}:${Math.floor(Date.now() / 60000)}`,
+      refreshKey: refreshKeyFor(state.role, viewHash(state)),
     };
   }
+  // A poll's key: the revision and minute it was made in (a fast path that
+  // needs no work), and a fingerprint of what this person sees. One shared
+  // revision moves whenever anyone saves, so the fingerprint is what tells
+  // whether *this* person's view changed and needs sending again.
+  const viewHash = (state) =>
+    createHash("sha256").update(encode(state)).digest("base64url").slice(0, 22);
+  const refreshKeyFor = (role, view) =>
+    `${db.revision}:${role}:${Math.floor(Date.now() / 60000)}:${view}`;
   function authenticate(token) {
     const session = sessions.get(token);
     if (!session || session.expires < Date.now()) {
@@ -2586,7 +2611,7 @@ export function createWorkspace(file, options = {}) {
     try {
       return actInternal(token, input, uploadedFile, avatars);
     } catch (error) {
-      db = clone(committed);
+      rollback();
       throw error;
     } finally {
       actingRoomId = null;
@@ -3773,7 +3798,7 @@ export function createWorkspace(file, options = {}) {
         if (!result.repeated) save();
         return result;
       } catch (error) {
-        db = clone(committed);
+        rollback();
         throw error;
       }
     },
@@ -4006,10 +4031,31 @@ export function createWorkspace(file, options = {}) {
     poll(token, role, since, key) {
       const account = authenticate(token);
       const currentRole = roles.includes(role) ? role : account.state.role;
-      const refreshKey = `${db.revision}:${currentRole}:${Math.floor(Date.now() / 60000)}`;
-      if (Number(since) === db.revision && key === refreshKey)
-        return { unchanged: true, revision: db.revision, refreshKey };
-      return response(account, currentRole);
+      const known = typeof key === "string" ? key.split(":") : [];
+      // Nothing saved and the same minute: no need to build the view.
+      if (
+        Number(since) === db.revision &&
+        known.length === 4 &&
+        key === refreshKeyFor(currentRole, known[3])
+      )
+        return { unchanged: true, revision: db.revision, refreshKey: key };
+      const result = response(account, currentRole);
+      // Something was saved (often by someone else) or a minute passed, but
+      // this person's view is the same: send the new key, not the state.
+      if (known[3] && result.refreshKey.endsWith(`:${known[3]}`))
+        return {
+          unchanged: true,
+          revision: result.revision,
+          refreshKey: result.refreshKey,
+        };
+      return result;
+    },
+    // The account a sign-in token belongs to, or a 401 (server/events.js).
+    session: (token) => authenticate(token).id,
+    revision: () => db.revision,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     logout(token) {
       if (!sessions.get(token)) return;

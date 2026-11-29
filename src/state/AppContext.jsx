@@ -14,6 +14,7 @@ import { fieldKey, readField } from "./fields.js";
 import { transition } from "./transitions.js";
 import { applyRoute, parseRoute, routeHash } from "./routes.js";
 import { fetchWithDeadline } from "./request.js";
+import { watchChanges } from "./events.js";
 import { decode } from "./serialization.js";
 import { validateCredentials } from "./validation.js";
 import { useMatchFilterMemory } from "./useMatchFilterMemory.js";
@@ -487,6 +488,7 @@ export function AppProvider({ children }) {
     token.current = result.token;
     sessionStorage.setItem("synergy-session", result.token);
     revision.current = result.revision;
+    refreshKey.current = result.refreshKey || "";
     const target =
       requestedPath.current ||
       (result.state.mentorApplication?.status === "draft"
@@ -526,6 +528,7 @@ export function AppProvider({ children }) {
       .then((result) => {
         if (stopped) return;
         revision.current = result.revision;
+        refreshKey.current = result.refreshKey || "";
         dispatch({ action: "restore", state: result.state });
       })
       .catch((error) => {
@@ -590,16 +593,29 @@ export function AppProvider({ children }) {
     let refreshing = false;
     let failures = 0;
     let retryAt = 0;
+    // A change was announced while a check or an action was under way, so
+    // check again once it's done.
+    let missed = false;
+    let lastCheck = 0;
+    // The server's change stream (src/state/events.js). While it's open this
+    // tab fetches its state only when told something changed, plus a safety
+    // check each minute. While it's closed (connecting, or a proxy that won't
+    // stream), it falls back to checking every 1.5 seconds.
+    let streamOpen = false;
+    let closeStream = null;
+    let streamFailures = 0;
+    let reconnect = null;
     // force: check now even in a background tab (see the account channel).
     async function refresh(force = false) {
-      if (
-        pending.current ||
-        refreshing ||
-        (document.hidden && !force) ||
-        (Date.now() < retryAt && !force)
-      )
+      if (pending.current || refreshing) {
+        missed = true;
         return;
+      }
+      if ((document.hidden && !force) || (Date.now() < retryAt && !force))
+        return;
+      missed = false;
       refreshing = true;
+      lastCheck = Date.now();
       try {
         const result = await request(
           `state?role=${state.role}&since=${revision.current}&key=${encodeURIComponent(refreshKey.current || "")}`,
@@ -607,6 +623,12 @@ export function AppProvider({ children }) {
         failures = 0;
         retryAt = 0;
         if (result.unchanged) {
+          // Someone saved, but nothing this person sees changed: keep the
+          // new key so the next check is answered without any work.
+          if (!pending.current && result.revision >= revision.current) {
+            revision.current = result.revision;
+            refreshKey.current = result.refreshKey;
+          }
           if (!stopped) dispatch({ action: "connection-restored" });
           return;
         }
@@ -637,23 +659,66 @@ export function AppProvider({ children }) {
           });
       } finally {
         refreshing = false;
+        if (missed && !stopped) setTimeout(refresh, 0);
       }
     }
+    function openStream() {
+      if (stopped || closeStream || document.hidden || !token.current) return;
+      closeStream = watchChanges(token.current, {
+        onOpen() {
+          streamOpen = true;
+          streamFailures = 0;
+          // Catch up on anything saved while the stream was closed.
+          refresh();
+        },
+        onChange: () => refresh(),
+        onClose(error) {
+          streamOpen = false;
+          closeStream = null;
+          if (stopped) return;
+          // An ended session: the check signs this tab out.
+          if (error?.status === 401) refresh(true);
+          reconnect = setTimeout(
+            openStream,
+            Math.min(30000, 1000 * 2 ** streamFailures++),
+          );
+        },
+      });
+    }
+    // Background tabs give their stream back, as browsers allow only a few
+    // open connections per site.
+    function stopStream() {
+      clearTimeout(reconnect);
+      closeStream?.();
+      closeStream = null;
+      streamOpen = false;
+    }
     refresh();
+    openStream();
     refreshNow.current = () => refresh(true);
-    const timer = setInterval(refresh, 1500);
+    const timer = setInterval(() => {
+      if (missed || !streamOpen || Date.now() - lastCheck >= 60000) refresh();
+    }, 1500);
     const resume = () => {
       retryAt = 0;
       refresh();
     };
+    const visibility = () => {
+      if (document.hidden) return stopStream();
+      streamFailures = 0;
+      clearTimeout(reconnect);
+      openStream();
+      resume();
+    };
     window.addEventListener("focus", resume);
-    document.addEventListener("visibilitychange", resume);
+    document.addEventListener("visibilitychange", visibility);
     return () => {
       stopped = true;
       refreshNow.current = null;
       clearInterval(timer);
+      stopStream();
       window.removeEventListener("focus", resume);
-      document.removeEventListener("visibilitychange", resume);
+      document.removeEventListener("visibilitychange", visibility);
     };
   }, [state.authenticated, state.restoring, state.role]);
   useEffect(() => {
@@ -740,6 +805,7 @@ export function AppProvider({ children }) {
           payload,
         );
         revision.current = result.revision;
+        refreshKey.current = result.refreshKey || "";
         dispatch({ action: "remote", state: result.state, command: payload });
         return !result.state.formErrors;
       }
@@ -1035,6 +1101,7 @@ export function AppProvider({ children }) {
       if (result.token) acceptSession(result, signedInMessage);
       else if (result.state) {
         revision.current = result.revision;
+        refreshKey.current = result.refreshKey || "";
         dispatch({ action: "remote", state: result.state });
       }
       return result;
@@ -1071,6 +1138,7 @@ export function AppProvider({ children }) {
       const result = await request(path, body, method);
       if (result.state) {
         revision.current = result.revision;
+        refreshKey.current = result.refreshKey || "";
         dispatch({ action: "remote", state: result.state });
       }
       return result;
@@ -1119,6 +1187,7 @@ export function AppProvider({ children }) {
       const result = decode(await response.text());
       if (!response.ok) throw new Error(result.error);
       revision.current = result.revision;
+      refreshKey.current = result.refreshKey || "";
       dispatch({
         action: "remote",
         state: result.state,

@@ -67,6 +67,7 @@ server.once("close", () => {
 });
 for (const signal of ["SIGINT", "SIGTERM"])
   process.once(signal, () => {
+    api.endStreams();
     server.close();
     server.closeIdleConnections();
   });

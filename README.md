@@ -121,6 +121,19 @@ The screen uses a REST API on the workspace server. Every route needs a moderato
 
 To try it locally, turn demo mode off and make a dev login a moderator: `SYNERGY_DEMO_MODE=false` and `SYNERGY_ADMIN_EMAILS=mentor@gmail.com`. Then sign in as `mentor@gmail.com` with `123123123` and open **Moderation**. In demo mode the sign-in form opens preview accounts, and those never get moderator rights. The sample accounts themselves show in Matches in either mode. The code is in `server/sample-accounts.js`, and `tests/sample-accounts.test.js` covers every route.
 
+### Live updates
+
+Open tabs hear about changes from the server instead of asking every second and a half:
+
+| Method | Path                           | Does                                                                                                                                                                                    |
+| ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/events`                  | A Server-Sent Events stream. It sends `ready` on connect and `change` with the new revision after each save; saves less than 30 ms apart are sent as one. It carries no workspace data. |
+| `GET`  | `/api/state?role=&since=&key=` | The signed-in person's workspace, or `{ "unchanged": true }` when what they see is the same as their last copy.                                                                         |
+
+A tab opens the stream with its usual `Authorization: Bearer` header (it reads it with `fetch`, so the token never appears in a URL). On `change`, it asks `/api/state`. The `key` it sends includes a fingerprint of the view it already has, so when someone else saves something this person doesn't see, the answer is `unchanged` instead of the whole workspace again. A background tab closes its stream, and signing out ends it. Tabs check once a minute anyway, and if the stream can't open (a proxy that won't stream, for example), they go back to checking every 1.5 seconds until it reconnects. The code is in `server/events.js` and `src/state/events.js`, and `tests/realtime.test.js` covers both.
+
+A save writes only the records that changed. When an action is refused or a write fails, the workspace is rebuilt from the storage cache of the last commit, decoding only the records that changed. Before, every save kept a full extra copy of the workspace for that.
+
 ## Storage and account controls
 
 New workspaces use transactional SQLite with WAL at `.data/synergy.sqlite`. The previous neighboring `synergy.json` is imported once when an empty default database is opened; its original is preserved. Explicit JSON paths remain supported. Uploads live beside the database in `uploads/`. Set `SYNERGY_DATA_FILE` to change the location. Run one application writer per database.

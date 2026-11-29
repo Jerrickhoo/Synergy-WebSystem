@@ -1,4 +1,5 @@
 import { encode, decode } from "../src/state/serialization.js";
+import { restoreSnapshot } from "./storage.js";
 
 // Thrown when another server saved after this one last read Firestore.
 export class StorageConflict extends Error {
@@ -56,6 +57,7 @@ export async function openFirestoreStorage(
       }
       return snapshot;
     },
+    restore: (live) => restoreSnapshot(cached, live),
     revision: () => revisionOf(cached),
     commit(snapshot, expectedRevision = 0) {
       if (revisionOf(cached) !== expectedRevision)

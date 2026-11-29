@@ -15,6 +15,7 @@ import { readBody, inspectFile, inspectAvatar } from "./files.js";
 import { diskBlobs } from "./blobs.js";
 import { fetchDummyUsers } from "./sample-accounts.js";
 import { StorageConflict } from "./firestore-storage.js";
+import { createEventStreams } from "./events.js";
 import {
   attemptEmail,
   clientAddress,
@@ -38,6 +39,8 @@ export function createApi({
     storage ? { ...config, storage } : config,
   );
   const operations = createOperations(config, () => workspace.health());
+  // Pushes "the workspace changed" to open tabs (server/events.js).
+  const streams = createEventStreams(workspace);
   const allowAttempt = createAttemptLimiter();
   const handle = async function handle(req, res, next) {
     const url = new URL(req.url, "http://localhost");
@@ -514,13 +517,32 @@ export function createApi({
       if (reply) end(...reply);
     }
   }
+  // The change stream stays open, so it never joins the hosted save queue
+  // (that would hold every request behind it).
+  function events(req, res) {
+    if (req.method !== "GET") {
+      res.writeHead(405, {
+        Allow: "GET",
+        "Content-Type": "application/json; charset=utf-8",
+      });
+      return res.end(encode({ error: "Use GET here." }));
+    }
+    if (!workspace.storage.remote) workspace.refresh();
+    return streams.open(req, res, bearerToken(req.headers.authorization));
+  }
   const api = async function api(req, res, next) {
+    const path = new URL(req.url, "http://localhost").pathname;
+    if (path === "/api/events") return events(req, res);
     if (!workspace.storage.remote) return handle(req, res, next);
-    if (!new URL(req.url, "http://localhost").pathname.startsWith("/api/"))
-      return next?.();
+    if (!path.startsWith("/api/")) return next?.();
     return hosted(req, res, next);
   };
-  api.close = () => workspace.close();
+  // Open streams would otherwise keep a closing server waiting.
+  api.endStreams = () => streams.close();
+  api.close = () => {
+    streams.close();
+    workspace.close();
+  };
   api.runOperations = () => {
     operations.tick();
     const maintain = () => workspace.runMaintenance();

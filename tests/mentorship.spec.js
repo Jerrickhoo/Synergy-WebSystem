@@ -302,6 +302,16 @@ test("mentor profile retains an interrupted save through repeated polling outage
 }) => {
   test.setTimeout(60000);
   const mentor = await account(request, "mentor");
+  // A real outage also takes down the change stream (/api/events). Without
+  // it the tab falls back to checking every 1.5 seconds, which is how it
+  // notices the outage below.
+  await page.route("**/api/events", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Stream unavailable" }),
+    }),
+  );
   await open(page, mentor, "profile");
   await page.getByRole("button", { name: "Edit profile", exact: true }).click();
   await page
