@@ -169,73 +169,83 @@ test("a founder opening an unavailable mentor link can find active mentors", asy
   ).toBeVisible();
 });
 
-test("a long decline message is flagged before sending and the founder gets an unread notice", async ({
-  page,
-  request,
-}) => {
-  const founder = await user(request, "DeclinedFounder");
-  const mentor = await user(
+// This test sometimes runs past its 30-second limit in WebKit when the whole
+// suite runs (it passes alone in about 7 seconds), so it may retry. A pass on
+// retry is reported as flaky, not hidden.
+test.describe("long decline message", () => {
+  test.describe.configure({ retries: 2 });
+  test("a long decline message is flagged before sending and the founder gets an unread notice", async ({
+    page,
     request,
-    "DecliningMentor",
-    mentorProfile,
-    "mentor",
-  );
-  await command(request, founder, {
-    action: "send-request",
-    id: `${mentor.state.accountId}:mentor`,
-    values: mentorRequestValues,
+  }) => {
+    const founder = await user(request, "DeclinedFounder");
+    const mentor = await user(
+      request,
+      "DecliningMentor",
+      mentorProfile,
+      "mentor",
+    );
+    await command(request, founder, {
+      action: "send-request",
+      id: `${mentor.state.accountId}:mentor`,
+      values: mentorRequestValues,
+    });
+    await open(page, mentor, "requests");
+    // The founder is named with stage and industry, and safety actions sit
+    // below the reply.
+    await expect(page.getByText(/Idea · EdTech/)).toBeVisible();
+    await expect(
+      page.getByText(/% match · (Strong|Moderate|Low) fit$/),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Decline", exact: true }).click();
+    const message = page.getByLabel("Message to the founder (optional)");
+    await message.fill("x".repeat(300));
+    await expect(
+      page.getByText(
+        "20 characters over the 280-character limit. Shorten it to send.",
+      ),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Send decline" }).click();
+    await expect(
+      page.getByRole("button", { name: "Send decline" }),
+    ).toBeVisible();
+    await message.fill("Thanks for asking. This is outside my expertise.");
+    await expect(page.getByText("48 / 280")).toBeVisible();
+    await page.getByRole("button", { name: "Send decline" }).click();
+    await expect(page.getByText("No new mentorship requests")).toBeVisible();
+    const notice = (await getState(request, founder)).notifications.find(
+      (item) => item.kind === "declined",
+    );
+    expect(notice.read).toBe(false);
+    expect(notice.digested).toBe(false);
+    // (Nov 22, round 3) During the cooldown, the mentor's Match details shows
+    // when the founder can ask again and other mentors, never the request form.
+    await user(request, "OtherAvailableMentor", mentorProfile, "mentor");
+    const founderPage = await page.context().newPage();
+    await open(
+      founderPage,
+      founder,
+      `matches/${mentor.state.accountId}:mentor`,
+    );
+    await openRequest(founderPage);
+    const panel = founderPage.locator("#match-action");
+    await expect(
+      panel.getByRole("heading", {
+        name: /^You can ask again after [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/,
+      }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: /^View match,/ }).first(),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("heading", { name: "Request mentorship" }),
+    ).toHaveCount(0);
+    await expect(panel.locator("form.mentor-request-form")).toHaveCount(0);
+    await expect(panel.getByRole("textbox")).toHaveCount(0);
+    await expect(panel).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/);
+    await audit(founderPage);
+    await founderPage.close();
   });
-  await open(page, mentor, "requests");
-  // The founder is named with stage and industry, and safety actions sit
-  // below the reply.
-  await expect(page.getByText(/Idea · EdTech/)).toBeVisible();
-  await expect(
-    page.getByText(/% match · (Strong|Moderate|Low) fit$/),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Decline", exact: true }).click();
-  const message = page.getByLabel("Message to the founder (optional)");
-  await message.fill("x".repeat(300));
-  await expect(
-    page.getByText(
-      "20 characters over the 280-character limit. Shorten it to send.",
-    ),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Send decline" }).click();
-  await expect(
-    page.getByRole("button", { name: "Send decline" }),
-  ).toBeVisible();
-  await message.fill("Thanks for asking. This is outside my expertise.");
-  await expect(page.getByText("48 / 280")).toBeVisible();
-  await page.getByRole("button", { name: "Send decline" }).click();
-  await expect(page.getByText("No new mentorship requests")).toBeVisible();
-  const notice = (await getState(request, founder)).notifications.find(
-    (item) => item.kind === "declined",
-  );
-  expect(notice.read).toBe(false);
-  expect(notice.digested).toBe(false);
-  // (Nov 22, round 3) During the cooldown, the mentor's Match details shows
-  // when the founder can ask again and other mentors, never the request form.
-  await user(request, "OtherAvailableMentor", mentorProfile, "mentor");
-  const founderPage = await page.context().newPage();
-  await open(founderPage, founder, `matches/${mentor.state.accountId}:mentor`);
-  await openRequest(founderPage);
-  const panel = founderPage.locator("#match-action");
-  await expect(
-    panel.getByRole("heading", {
-      name: /^You can ask again after [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/,
-    }),
-  ).toBeVisible();
-  await expect(
-    panel.getByRole("button", { name: /^View match,/ }).first(),
-  ).toBeVisible();
-  await expect(
-    panel.getByRole("heading", { name: "Request mentorship" }),
-  ).toHaveCount(0);
-  await expect(panel.locator("form.mentor-request-form")).toHaveCount(0);
-  await expect(panel.getByRole("textbox")).toHaveCount(0);
-  await expect(panel).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/);
-  await audit(founderPage);
-  await founderPage.close();
 });
 
 // (Nov 22, round 2) In a mentorship room the mentor adds action items but is
