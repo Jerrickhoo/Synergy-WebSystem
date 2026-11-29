@@ -15,7 +15,36 @@ const config = configuration({
   SYNERGY_DEV_ACCOUNTS: process.env.SYNERGY_DEV_ACCOUNTS,
   SYNERGY_ADMIN_EMAILS: "moderator@example.com,settings-moderator@example.com",
 });
+// Public holidays without the network: one fictional holiday in the
+// Philippines five days from now. No other browser test opens a slot that
+// day (they use 2, 3 and 4 days, and a weekly slot from 2 days).
+const testHoliday = new Date(Date.now() + 5 * 86400000)
+  .toISOString()
+  .slice(0, 10);
+const holidayFetch = async (url) => {
+  const path = new URL(url).pathname;
+  if (path === "/api/v3/AvailableCountries")
+    return Response.json([
+      { countryCode: "PH", name: "Philippines" },
+      { countryCode: "SG", name: "Singapore" },
+      { countryCode: "US", name: "United States" },
+    ]);
+  const year = /^\/api\/v3\/PublicHolidays\/(\d{4})\/PH$/.exec(path)?.[1];
+  return Response.json(
+    year && testHoliday.startsWith(year)
+      ? [
+          {
+            date: testHoliday,
+            localName: "Araw ng Pagsubok",
+            name: "Testing Day",
+            global: true,
+          },
+        ]
+      : [],
+  );
+};
 const api = createApi({
+  holidayFetch,
   config: {
     ...config,
     mentorApprovalRequired: process.env.SYNERGY_TEST_MENTOR_APPROVAL === "true",

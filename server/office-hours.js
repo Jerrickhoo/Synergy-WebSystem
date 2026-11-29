@@ -20,6 +20,8 @@ import {
   setMentorMilestone,
 } from "../src/data/mentor-room.js";
 import { scheduleInstant } from "../src/data/selectors.js";
+import timeZoneCountries from "../src/data/time-zone-countries.json" with { type: "json" };
+import { countryCode } from "./holidays.js";
 
 export const calendarActions = new Set([
   "open-office-slot",
@@ -52,6 +54,51 @@ const dateValue = (value) => {
     ? time
     : NaN;
 };
+// Public holidays (server/holidays.js) are checked against the country the
+// mentor chose in the Office Hours form, or else the country of their time
+// zone. "none" turns the check off.
+export function holidayCountry(profile, values = {}) {
+  const chosen = values.holidayCountry ?? profile?.holidayCountry;
+  if (chosen === "none") return null;
+  return countryCode(chosen) || timeZoneCountries[profile?.timeZone] || null;
+}
+// The local dates a new slot opens on within the booking window: its date
+// for a one-off slot, and one a week from it for a repeating one.
+export function slotDates(values, now, aheadDays) {
+  const first = dateValue(values?.date);
+  if (!Number.isFinite(first)) return [];
+  if (values.recurring !== true && values.recurring !== "on")
+    return [values.date];
+  const dates = [];
+  for (let time = first; time <= now + aheadDays * dayMs; time += 7 * dayMs)
+    dates.push(new Date(time).toISOString().slice(0, 10));
+  return dates;
+}
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+const holidayDate = (date) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(dateValue(date));
+// "Fri, Jun 12 is Independence Day in the Philippines." or, for several,
+// "3 dates are public holidays in the Philippines: …".
+function holidayMessage(country, holidays) {
+  let place = regionNames.of(country) || country;
+  // "the Philippines", "the United States", "the Netherlands"…
+  if (
+    /^(Philippines|United |Netherlands|Bahamas|Gambia|Maldives|Czech|Dominican|Central African|Marshall|Solomon|Comoros|Seychelles)/.test(
+      place,
+    )
+  )
+    place = `the ${place}`;
+  if (holidays.length === 1)
+    return `${holidayDate(holidays[0].date)} is ${holidays[0].name}, a public holiday in ${place}.`;
+  return `${holidays.length} of these dates are public holidays in ${place}: ${formatList(
+    holidays.map((item) => `${holidayDate(item.date)} (${item.name})`),
+  )}.`;
+}
 const timeValue = (value) =>
   typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 const overlap = (first, second) =>
@@ -256,6 +303,8 @@ export function createOfficeHours({
   checkSchedule,
   safetyCheck = () => [],
   recordSafety = () => {},
+  // Cached public holidays (server/holidays.js); null skips the check.
+  holidays = null,
 }) {
   const stamp = () => new Date(now()).toISOString();
   // `opening` is the mentor's slot list before a new slot, so the refusal can
@@ -614,6 +663,49 @@ export function createOfficeHours({
           "This Office Hours slot overlaps a booked session. Choose another time.",
           409,
         );
+      // Public holidays: the mentor confirms before a slot opens on one.
+      // "keep" opens on every date; "skip" (weekly slots) closes the holiday
+      // dates, as Skip a date would.
+      if ("holidayCountry" in values) {
+        const choice = values.holidayCountry;
+        if (choice !== "none" && !countryCode(choice))
+          fail("Choose a country for public holidays.", 400, {
+            holidayCountry: "Choose a country, or Don't check.",
+          });
+        profile.holidayCountry = choice;
+      }
+      const country = holidayCountry(profile, values);
+      const found = country
+        ? holidays?.lookup(
+            country,
+            slotDates(values, now(), config().bookingMaxAheadDays),
+          ) || { known: true, holidays: [] }
+        : { known: true, holidays: [] };
+      const decision = values.confirmHoliday;
+      if (decision !== undefined && !["keep", "skip"].includes(decision))
+        fail("Choose whether to open on the holidays or skip them.");
+      if (decision === "skip" && !slot.recurring)
+        fail("A one-off slot can't skip its only date. Choose another date.");
+      if (found.known && found.holidays.length && !decision) {
+        state.officeSlotCheck = {
+          reason: "holiday",
+          country,
+          recurring: slot.recurring,
+          holidays: found.holidays,
+          message: holidayMessage(country, found.holidays),
+        };
+        return;
+      }
+      const skipped =
+        decision === "skip" && found.known
+          ? found.holidays.map((item) => item.date)
+          : [];
+      slot.closedDates = skipped;
+      const holidayNote = !found.known
+        ? " Public holidays couldn't be checked right now."
+        : skipped.length
+          ? ` Skipped ${skipped.length} public ${skipped.length === 1 ? "holiday" : "holidays"}.`
+          : "";
       const next = [...profile.officeHours, slot];
       assertAllocation(
         state,
@@ -649,9 +741,10 @@ export function createOfficeHours({
         return;
       }
       profile.officeHours = next;
-      state.toast = closing.length
-        ? `Office Hours slot opened. ${formatList(closing.map((item) => item.label))} ${closing.length === 1 ? "is" : "are"} closed to new founders until you have hours free.`
-        : "Office Hours slot opened.";
+      state.toast =
+        (closing.length
+          ? `Office Hours slot opened. ${formatList(closing.map((item) => item.label))} ${closing.length === 1 ? "is" : "are"} closed to new founders until you have hours free.`
+          : "Office Hours slot opened.") + holidayNote;
     } else {
       const slot = profile.officeHours.find((item) => item.id === input.id);
       if (!slot) fail("This Office Hours slot is unavailable.", 404);

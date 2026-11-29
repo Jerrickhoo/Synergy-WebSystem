@@ -173,6 +173,28 @@ function OfficeSlot({ slot, otherOpenings }) {
   );
 }
 
+// The countries the public holiday service covers (GET /api/holidays/
+// countries) and the one this mentor's slots are checked against. Null while
+// loading or when the service can't be reached; the form then leaves the
+// choice out and the server uses the saved one or the time zone's country.
+function useHolidayCountries(wanted) {
+  const { integrationRequest } = useApp();
+  const [answer, setAnswer] = useState(null);
+  useEffect(() => {
+    if (!wanted) return;
+    let stopped = false;
+    integrationRequest("holidays/countries")
+      .then((result) => {
+        if (!stopped) setAnswer(result);
+      })
+      .catch(() => {});
+    return () => {
+      stopped = true;
+    };
+  }, [wanted]);
+  return answer;
+}
+
 export function OfficeHoursManager() {
   const { onAction, state } = useApp();
   const profile = state.profiles.mentor;
@@ -187,11 +209,14 @@ export function OfficeHoursManager() {
   // With a slot open, the form waits behind "Open another slot".
   const [adding, setAdding] = useState(false);
   const showForm = offers && (slots.length === 0 || adding);
+  const holidayCountries = useHolidayCountries(showForm);
   const another = useRef(null);
-  const warning =
-    pending?.sent &&
-    state.officeSlotCheck?.reason === "closes-formats" &&
-    state.officeSlotCheck.message;
+  const check = pending?.sent ? state.officeSlotCheck : null;
+  const warning = check?.reason === "closes-formats" && check.message;
+  // The first date (or a weekly date ahead) is a public holiday.
+  const holiday = check?.reason === "holiday" && check;
+  const confirm = (extra, event) =>
+    open({ ...pending.values, ...extra }, event, pending.form);
   const open = async (values, event, form) => {
     const success = await onAction(
       { action: "open-office-slot", values },
@@ -283,7 +308,63 @@ export function OfficeHoursManager() {
           <label>
             <input type="checkbox" name="recurring" /> Repeat weekly
           </label>
-          {warning ? (
+          {holidayCountries && (
+            <SelectField
+              name="holidayCountry"
+              id="office-holiday-country"
+              label="Warn me about public holidays in"
+              defaultValue={holidayCountries.selected}
+              options={[
+                ...holidayCountries.countries.map((country) => ({
+                  value: country.code,
+                  label: country.name,
+                })),
+                { value: "none", label: "Don’t check holidays" },
+              ]}
+            />
+          )}
+          {holiday ? (
+            <div className="office-slot-confirm" role="alert">
+              <p>{holiday.message}</p>
+              <div className="mentor-request-controls">
+                {holiday.recurring && (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={state.busy}
+                    onClick={(event) =>
+                      confirm({ confirmHoliday: "skip" }, event)
+                    }
+                  >
+                    Open and skip{" "}
+                    {holiday.holidays.length === 1
+                      ? "that date"
+                      : "those dates"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={holiday.recurring ? "btn" : "btn primary"}
+                  disabled={state.busy}
+                  onClick={(event) =>
+                    confirm({ confirmHoliday: "keep" }, event)
+                  }
+                >
+                  {holiday.recurring
+                    ? "Open on every date"
+                    : "Open slot anyway"}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={state.busy}
+                  onClick={() => setPending(null)}
+                >
+                  Change the slot
+                </button>
+              </div>
+            </div>
+          ) : warning ? (
             <div className="office-slot-confirm" role="alert">
               <p>{warning}</p>
               <div className="mentor-request-controls">
@@ -291,13 +372,7 @@ export function OfficeHoursManager() {
                   type="button"
                   className="btn primary"
                   disabled={state.busy}
-                  onClick={(event) =>
-                    open(
-                      { ...pending.values, confirmClosing: true },
-                      event,
-                      pending.form,
-                    )
-                  }
+                  onClick={(event) => confirm({ confirmClosing: true }, event)}
                 >
                   Open slot anyway
                 </button>

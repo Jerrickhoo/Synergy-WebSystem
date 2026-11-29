@@ -17,6 +17,7 @@ import { fetchDummyUsers } from "./sample-accounts.js";
 import { StorageConflict } from "./firestore-storage.js";
 import { createEventStreams } from "./events.js";
 import { restRoute } from "./rest.js";
+import { createHolidays } from "./holidays.js";
 import {
   attemptEmail,
   clientAddress,
@@ -34,11 +35,15 @@ export function createApi({
   blobs = diskBlobs(resolve(dirname(file), "uploads")),
   // Reaches DummyJSON for sample accounts; tests pass a stand-in.
   sampleFetch = globalThis.fetch,
+  // Reaches Nager.Date for public holidays; tests pass a stand-in.
+  holidayFetch = globalThis.fetch,
 } = {}) {
-  const workspace = createWorkspace(
-    file,
-    storage ? { ...config, storage } : config,
-  );
+  const holidays = createHolidays({ fetch: holidayFetch });
+  const workspace = createWorkspace(file, {
+    ...config,
+    ...(storage ? { storage } : {}),
+    holidays,
+  });
   const operations = createOperations(config, () => workspace.health());
   // Pushes "the workspace changed" to open tabs (server/events.js).
   const streams = createEventStreams(workspace);
@@ -267,6 +272,7 @@ export function createApi({
       }
       // Matches, profile, rooms and Updates as resources (server/rest.js).
       const resource = await restRoute({
+        holidays,
         req,
         url,
         token,
@@ -465,8 +471,13 @@ export function createApi({
           throw error;
         }
       }
-      if (url.pathname === "/api/action")
+      if (url.pathname === "/api/action") {
+        // Opening an Office Hours slot checks public holidays, which come
+        // from Nager.Date: fetch them (or find them cached) first.
+        const plan = workspace.holidayPlan(token, input);
+        if (plan) await holidays.prefetch(plan.country, plan.dates);
         return send(200, workspace.act(token, input));
+      }
       return send(404, { error: "Endpoint unavailable." });
     } catch (error) {
       if (!(error instanceof WorkspaceError) || error.status >= 500) {

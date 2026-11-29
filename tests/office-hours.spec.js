@@ -243,3 +243,75 @@ test("once a slot is open, the Office Hours form folds behind Open another slot"
   await expect(section.getByLabel("First date")).toHaveCount(0);
   await expect(another).toBeFocused();
 });
+
+test("opening a slot on a public holiday asks first, and names the holiday", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000);
+  const mentor = await user(
+    request,
+    "HolidayMentor",
+    {
+      bio: "Advising student teams",
+      offer: "Product strategy",
+      need: "Focused questions",
+      expertise: "Product strategy",
+      startups: "Education startups",
+    },
+    "mentor",
+  );
+  await command(request, mentor, {
+    form: "mentor-capacity",
+    values: {
+      maxMentees: 3,
+      monthlyHours: 4,
+      maxOpenAsync: 3,
+      responseDays: 3,
+      "format-office-hours": "on",
+      timeZone: "Asia/Manila",
+    },
+  });
+  // The test server's stand-in for Nager.Date has one Philippine holiday.
+  const holidays = [];
+  const year = new Date().getUTCFullYear();
+  for (const asked of [year, year + 1]) {
+    const response = await request.get(
+      `/api/holidays?country=PH&year=${asked}`,
+      { headers: { Authorization: `Bearer ${mentor.token}` } },
+    );
+    expect(response.status()).toBe(200);
+    holidays.push(...(await response.json()).holidays);
+  }
+  const [{ date }] = holidays;
+  await open(page, mentor, "calendar");
+  const section = page.locator("#office-hours");
+  // The country follows the mentor's time zone.
+  await expect(
+    section.getByRole("combobox", {
+      name: "Warn me about public holidays in",
+    }),
+  ).toContainText("Philippines");
+  await section.getByLabel("First date").fill(date);
+  await section.getByLabel(/^Start time/).fill("10:00");
+  await section.getByRole("button", { name: "Open slot" }).click();
+  const alert = section.getByRole("alert");
+  await expect(alert).toContainText(
+    "is Testing Day, a public holiday in the Philippines.",
+  );
+  // Nothing opened yet.
+  expect(
+    (await getState(request, mentor)).profiles.mentor.officeHours,
+  ).toHaveLength(0);
+  await expect(
+    (await new AxeBuilder({ page }).include("#office-hours").analyze())
+      .violations,
+  ).toEqual([]);
+  await section.getByRole("button", { name: "Open slot anyway" }).click();
+  await expect(
+    section.getByRole("button", { name: "Open another slot" }),
+  ).toBeVisible();
+  expect(
+    (await getState(request, mentor)).profiles.mentor.officeHours,
+  ).toHaveLength(1);
+});

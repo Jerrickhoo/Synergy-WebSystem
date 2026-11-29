@@ -14,12 +14,17 @@
 //   POST  /api/rooms/:id/messages   send a message in a room
 //   GET   /api/notifications        your Updates (?unread=true for unread)
 //   PATCH /api/notifications/:id    mark one read: { "read": true }
+//   GET   /api/holidays             public holidays (Nager.Date) for
+//                                   ?country=PH&year=2026
+//   GET   /api/holidays/countries   the countries it covers, and yours
 import { WorkspaceError, profilePhotoFields } from "./workspace.js";
 import { parseMatchQuery, queryMatches } from "../src/data/match-query.js";
 import { createModel } from "../src/data/model.js";
 import { withCurrentTypeNames } from "../src/data/collaboration-types.js";
 import { profileKeys } from "../src/data/selectors.js";
 import { profileOptions } from "../src/data/collaboration.js";
+import { holidayCountry } from "./office-hours.js";
+import { countryCode } from "./holidays.js";
 
 const roles = ["founder", "mentor"];
 const fail = (message, status = 400, fields) => {
@@ -43,6 +48,8 @@ const routes = [
   ["messages", /^\/api\/rooms\/([0-9A-Za-z-]{1,80})\/messages$/, ["POST"]],
   ["notifications", /^\/api\/notifications$/, ["GET"]],
   ["notification", /^\/api\/notifications\/([0-9A-Za-z-]{1,80})$/, ["PATCH"]],
+  ["holidayCountries", /^\/api\/holidays\/countries$/, ["GET"]],
+  ["holidays", /^\/api\/holidays$/, ["GET"]],
 ];
 
 // A room as listed: who it's with, what kind, where it stands.
@@ -67,6 +74,7 @@ function roomSummary(room, partners) {
 // Returns { status, body, headers } for a resource route, or null when the
 // path isn't one (server/api.js then carries on with its own routes).
 export async function restRoute({
+  holidays,
   req,
   url,
   token,
@@ -306,6 +314,57 @@ export async function restRoute({
     });
     return reply(200, {
       notification: result.state.notifications.find((item) => item.id === id),
+    });
+  }
+  if (name === "holidayCountries") {
+    const state = view();
+    const saved = state.profiles.mentor?.holidayCountry;
+    let countries;
+    try {
+      countries = await holidays.countries();
+    } catch (error) {
+      fail(error.message, 502);
+    }
+    return reply(200, {
+      countries,
+      // The country Office Hours checks for this person: their choice, or
+      // their time zone's country; "none" when they turned it off.
+      selected:
+        saved === "none"
+          ? "none"
+          : holidayCountry(state.profiles.mentor) || "none",
+    });
+  }
+
+  if (name === "holidays") {
+    const state = view();
+    const asked = url.searchParams.get("country");
+    const country = asked
+      ? countryCode(asked.toUpperCase())
+      : holidayCountry(state.profiles.mentor);
+    if (!country)
+      fail("Choose a country, like ?country=PH.", 400, {
+        country: "Use a two-letter country code.",
+      });
+    const yearText =
+      url.searchParams.get("year") || String(new Date().getUTCFullYear());
+    const year = Number(yearText);
+    if (!/^\d{4}$/.test(yearText) || year < 2000 || year > 2100)
+      fail("Choose a year from 2000 to 2100.", 400, {
+        year: "Use a four-digit year.",
+      });
+    let list;
+    try {
+      list = await holidays.year(country, yearText);
+    } catch (error) {
+      fail(error.message, 502);
+    }
+    return reply(200, {
+      country,
+      year,
+      // null: a country the holiday service doesn't cover.
+      covered: list !== null,
+      holidays: list || [],
     });
   }
   return null;

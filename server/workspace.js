@@ -30,9 +30,11 @@ import {
   calendarActions,
   calendarIcs,
   createOfficeHours,
+  holidayCountry,
   officeAllocation,
   officeAvailability,
   preferredAvailability,
+  slotDates,
 } from "./office-hours.js";
 import {
   applicationActions,
@@ -875,6 +877,9 @@ export function createWorkspace(file, options = {}) {
     checkSchedule: (...args) => mentorshipRooms.checkSchedule(...args),
     safetyCheck: (...args) => safety.check(...args),
     recordSafety: (...args) => safety.record(...args),
+    // Public holidays, cached by server/holidays.js; api.js fetches the
+    // ones a request needs before it runs.
+    holidays: options.holidays || null,
   });
   const safety = createMentorSafety({
     accounts: () => db.accounts,
@@ -4132,6 +4137,27 @@ export function createWorkspace(file, options = {}) {
     },
     // The account a sign-in token belongs to, or a 401 (server/events.js).
     session: (token) => authenticate(token).id,
+    // Which country's public holidays, on which dates, opening this Office
+    // Hours slot needs, so api.js can fetch them before the action runs.
+    holidayPlan(token, input) {
+      if (input?.action !== "open-office-slot") return null;
+      const values =
+        input.values && typeof input.values === "object" ? input.values : {};
+      const country = holidayCountry(
+        authenticate(token).state.profiles.mentor,
+        values,
+      );
+      return country
+        ? {
+            country,
+            dates: slotDates(
+              values,
+              now(),
+              mentorSettings().bookingMaxAheadDays,
+            ),
+          }
+        : null;
+    },
     revision: () => db.revision,
     subscribe(listener) {
       listeners.add(listener);
