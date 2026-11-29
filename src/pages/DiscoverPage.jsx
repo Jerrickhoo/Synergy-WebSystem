@@ -4,8 +4,6 @@ import { useApp } from "../state/AppContext.jsx";
 import {
   activeFilterCount,
   defaultMatchFilters,
-  emptyStateKind,
-  filterPeople,
   hasActiveFilters,
   validMaxPrice,
   validMinimumFit,
@@ -21,6 +19,8 @@ import ScoreGuide from "../components/ScoreGuide.jsx";
 import SelectField from "../components/SelectField.jsx";
 import { profileKeys, profileFieldNames } from "../data/selectors.js";
 import { closestProfiles, needLabel, uncoveredNeeds } from "../data/home.js";
+import { useMatches } from "../state/useMatches.js";
+import SamplePeople from "../components/SamplePeople.jsx";
 
 // One opt-in that adds a match-suggestion Update when a profile offering the
 // founder's first need appears. Preferences live in Settings.
@@ -63,6 +63,21 @@ function MatchAlert({ need }) {
       {sending && <span className="spinner" aria-hidden="true" />}
       Get notified when someone offers {need}
     </button>
+  );
+}
+// Card-shaped placeholders while the first page of Matches loads.
+function MatchSkeletons() {
+  return (
+    <div className="match-skeletons" aria-label="Loading matches" role="status">
+      {[0, 1, 2].map((key) => (
+        <div key={key} className="match-skeleton" aria-hidden="true">
+          <span className="skeleton match-skeleton-avatar" />
+          <span className="skeleton match-skeleton-title" />
+          <span className="skeleton match-skeleton-line" />
+          <span className="skeleton match-skeleton-line short" />
+        </div>
+      ))}
+    </div>
   );
 }
 export default function DiscoverPage() {
@@ -109,54 +124,26 @@ export default function DiscoverPage() {
   const updateDraft = (key, value) =>
     setDraftFilters((current) => ({ ...current, [key]: value }));
   const hasFilters = hasActiveFilters(state.matchFilters);
-  const { suggestedMatches, browsePeople, rolePeople, savedMatches } = model;
+  const { rolePeople, savedMatches } = model;
   const savedCount = rolePeople().filter((person) =>
     savedMatches().has(person.id),
   ).length;
-  const available =
-    state.matchTab === "browse"
-      ? browsePeople()
-      : state.matchTab === "saved"
-        ? rolePeople()
-        : suggestedMatches();
-  const candidates =
-    state.matchTab === "saved"
-      ? available.filter((person) => savedMatches().has(person.id))
-      : available;
-  // Highest trust rating: average review first (unrated last), then the
-  // number of reviewers and completed collaborations, then fit.
-  const rating = (person) => person.trust?.averageRating ?? -1;
-  const order = (a, b) =>
-    sort === "trust"
-      ? rating(b) - rating(a) ||
-        (b.trust?.distinctReviewers || 0) - (a.trust?.distinctReviewers || 0) ||
-        (b.trust?.completed || 0) - (a.trust?.completed || 0) ||
-        b.score - a.score
-      : b.score - a.score || a.name.localeCompare(b.name);
-  const list = filterPeople(candidates, state.matchFilters).sort(order);
-  // Continuity: Suggested carries on, after a break, into everyone else in
-  // the directory, so the list never just stops.
-  const suggestedIds = new Set(suggestedMatches().map((person) => person.id));
-  const others =
-    state.matchTab === "suggested" && list.length
-      ? filterPeople(
-          [
-            ...new Map(
-              browsePeople()
-                .filter((person) => !suggestedIds.has(person.id))
-                .map((person) => [person.id, person]),
-            ).values(),
-          ],
-          state.matchFilters,
-        ).sort(order)
-      : [];
-  const combined = [
-    ...list.map((person) => ({ person, other: false })),
-    ...others.map((person) => ({ person, other: true })),
-  ];
-  const pageCount = Math.max(1, Math.ceil(combined.length / 12));
-  const currentPage = Math.min(page, pageCount);
-  const visibleList = combined.slice((currentPage - 1) * 12, currentPage * 12);
+  // Searched, filtered, sorted and paged on the server (GET /api/matches).
+  const matches = useMatches({
+    tab: state.matchTab,
+    sort: sort || "fit",
+    page,
+  });
+  // An answer for another tab or role isn't shown while the new one loads.
+  const result =
+    matches.data?.tab === state.matchTab && matches.data?.role === state.role
+      ? matches.data
+      : null;
+  const total = result?.total ?? 0;
+  const otherCount = result?.otherCount ?? 0;
+  const pageCount = result?.pageCount ?? 1;
+  const currentPage = result?.page ?? 1;
+  const visibleList = result?.items ?? [];
   const firstOther = visibleList.findIndex((item) => item.other);
   // Paging is at the bottom of the list, so bring the new page's first cards
   // into view instead of leaving the reader at its end.
@@ -170,19 +157,16 @@ export default function DiscoverPage() {
       block: "start",
     });
   };
-  const industries = [
-    ...new Set(
-      rolePeople()
-        .map((person) => person.sector)
-        .filter(Boolean),
-    ),
-  ].sort();
-  const emptyKind = emptyStateKind({
-    tab: state.matchTab,
-    filters: state.matchFilters,
-    candidates,
-    list,
-  });
+  const industries =
+    result?.facets.industries ??
+    [
+      ...new Set(
+        rolePeople()
+          .map((person) => person.sector)
+          .filter(Boolean),
+      ),
+    ].sort();
+  const emptyKind = result?.empty ?? null;
   const shortlistEmpty = emptyKind === "shortlist";
   const suggestionsEmpty = emptyKind === "suggestions";
   const closest = suggestionsEmpty ? closestProfiles(state) : [];
@@ -194,7 +178,7 @@ export default function DiscoverPage() {
     !suggestionsEmpty &&
     state.matchTab === "suggested" &&
     !hasFilters &&
-    list.length > 0;
+    total > 0;
   const emptyCopy = shortlistEmpty
     ? "You haven’t saved anyone yet. Bookmark a match to keep it close."
     : suggestionsEmpty
@@ -224,6 +208,7 @@ export default function DiscoverPage() {
             View your profile
           </button>
         </section>
+        <SamplePeople />
       </div>
     );
   return (
@@ -541,14 +526,22 @@ export default function DiscoverPage() {
                   : state.matchTab === "browse"
                     ? "Browse all"
                     : "Suggested for you"}{" "}
-                <span
-                  className="tag"
-                  role="status"
-                  aria-live="polite"
-                  aria-label={`${list.length} matches found`}
-                >
-                  {list.length}
-                </span>
+                {result && (
+                  <span
+                    className="tag"
+                    role="status"
+                    aria-live="polite"
+                    aria-label={`${total} matches found`}
+                  >
+                    {total}
+                  </span>
+                )}
+                {result && matches.loading && (
+                  <span
+                    className="spinner match-count-spinner"
+                    aria-hidden="true"
+                  />
+                )}
               </h2>
             </div>
             <div className="field discovery-sort">
@@ -568,15 +561,35 @@ export default function DiscoverPage() {
             className="match-list"
             id="discovery-list"
             key={`${state.matchTab}:${currentPage}`}
+            aria-busy={matches.loading}
           >
-            {list.length ? (
+            {matches.error && result && (
+              <p className="match-refresh-error" role="alert">
+                Couldn’t update your matches. {matches.error}{" "}
+                <button className="link-btn" onClick={matches.retry}>
+                  Try again
+                </button>
+              </p>
+            )}
+            {!result ? (
+              matches.error && !matches.loading ? (
+                <section className="empty-state" role="alert">
+                  <h3>Couldn’t load your matches</h3>
+                  <p>{matches.error}</p>
+                  <button className="btn primary" onClick={matches.retry}>
+                    Try again
+                  </button>
+                </section>
+              ) : (
+                <MatchSkeletons />
+              )
+            ) : total ? (
               visibleList.map(({ person }, index) => (
                 <Fragment key={person.id}>
                   {index === firstOther && (
                     <div className="match-list-break">
                       <h2 className="match-list-break-title">
-                        Other matches{" "}
-                        <span className="tag">{others.length}</span>
+                        Other matches <span className="tag">{otherCount}</span>
                       </h2>
                       <p>
                         Everyone else in the directory, outside your
@@ -667,6 +680,7 @@ export default function DiscoverPage() {
               </button>
             </nav>
           )}
+          <SamplePeople />
         </section>
         {"\n            "}
         <aside className="score-guide">

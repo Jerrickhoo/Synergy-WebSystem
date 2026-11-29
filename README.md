@@ -101,25 +101,46 @@ Matching, profile editing, in-app notifications, uploads and collaboration run l
 
 Outside production the server also adds two dev logins for testing: `startup@gmail.com` (a founder) and `mentor@gmail.com` (an approved mentor), both with the password `123123123` and a finished profile. They never receive email. Set `SYNERGY_DEV_ACCOUNTS=false` to turn them off: they are not added, and ones already saved cannot sign in, keep a session or appear in Matches. Set `true` to add them in production; `render.yaml` leaves them off.
 
-With demo mode off, Matches lists only other real accounts, so it starts empty. To fill it for a demo, a moderator adds sample accounts (below). In **Requests**, select **Simulate acceptance** on a pending request or mentorship request to a sample account. From there a sample account behaves like a demo-mode sample: in a Deal Room it answers terms, milestones and reviews on its own, and a Mentorship room offers the _Prototype only_ buttons to confirm the goal and hold the session. The fictional showcase accounts that used to fill Matches (`npm run seed:showcase`, `SYNERGY_SHOWCASE_PROFILES`) are gone: the server deletes any still saved when it starts, closing their rooms and requests.
+With demo mode off, Matches lists only other real accounts, so it starts empty. To fill it for a demo, add private sample people from the bottom of Matches, or have a moderator add sample accounts for everyone (below). In **Requests**, select **Simulate acceptance** on a pending request or mentorship request to a sample account. From there a sample account behaves like a demo-mode sample: in a Deal Room it answers terms, milestones and reviews on its own, and a Mentorship room offers the _Prototype only_ buttons to confirm the goal and hold the session. The fictional showcase accounts that used to fill Matches (`npm run seed:showcase`, `SYNERGY_SHOWCASE_PROFILES`) are gone: the server deletes any still saved when it starts, closing their rooms and requests.
 
 ### Sample accounts API
 
-Moderators can also fill Matches with sample startups and mentors from the public [DummyJSON users API](https://dummyjson.com/docs/users). It needs no key. Open **Moderation** and find **Sample accounts**. Choose **Startups** or **Mentors** and how many (1–10), then select **Add from DummyJSON**. Each row can be edited or deleted.
+Matches can be filled with sample startups and mentors from the public [DummyJSON users API](https://dummyjson.com/docs/users). It needs no key.
 
-DummyJSON supplies each person's name, job title, department, company and university. Synergy builds the rest of the profile from them: the industry and offers come from the department, and the stage, team size and needs come from the person's id. That way the accounts score in Matches like any finished profile. Sample accounts can't sign in and never receive email, and they accept requests through the **Simulate acceptance** shortcut. A person already imported for a role isn't imported again.
+- **Anyone signed in**, including a preview account in demo mode: at the bottom of **Matches**, under **Add sample people from DummyJSON**, choose **Startups** or **Mentors** (mentors get startups) and how many (1–5), then select **Add from DummyJSON**. These people are private: they show only in your own Matches, up to 20 per account, and **Remove them** deletes them again. Deleting your account deletes them too.
+- **Moderators** add people for everyone: open **Moderation**, find **Sample accounts**, choose a role and how many (1–10), and select **Add from DummyJSON**. Each row can be edited or deleted.
 
-The screen uses a REST API on the workspace server. Every route needs a moderator's session (`Authorization: Bearer <token>`):
+DummyJSON supplies each person's name, job title, department, company and university. Synergy builds the rest of the profile from them: the industry and offers come from the department, and the stage, team size and needs come from the person's id. That way the accounts score in Matches like any finished profile. Sample accounts can't sign in and never receive email, and they accept requests through the **Simulate acceptance** shortcut. A person you can already see isn't imported again for the same role. If DummyJSON can't be reached, nothing is added and the error says so (502).
 
-| Method   | Path                       | Does                                                                  |
-| -------- | -------------------------- | --------------------------------------------------------------------- |
-| `GET`    | `/api/sample-accounts`     | Lists the sample accounts                                             |
-| `GET`    | `/api/sample-accounts/:id` | Reads one                                                             |
-| `POST`   | `/api/sample-accounts`     | Imports people from DummyJSON: `{ "role": "founder", "count": 3 }`    |
-| `PUT`    | `/api/sample-accounts/:id` | Edits the name and profile fields: `{ "values": { "bio": "…" } }`     |
-| `DELETE` | `/api/sample-accounts/:id` | Deletes one, closing its rooms and requests like any account deletion |
+Every route needs a session (`Authorization: Bearer <token>`). Moderators manage the shared sample accounts and their own private ones; everyone else manages only their own, and someone else's private ones read as not found (404).
 
-To try it locally, turn demo mode off and make a dev login a moderator: `SYNERGY_DEMO_MODE=false` and `SYNERGY_ADMIN_EMAILS=mentor@gmail.com`. Then sign in as `mentor@gmail.com` with `123123123` and open **Moderation**. In demo mode the sign-in form opens preview accounts, and those never get moderator rights. The sample accounts themselves show in Matches in either mode. The code is in `server/sample-accounts.js`, and `tests/sample-accounts.test.js` covers every route.
+| Method   | Path                       | Does                                                                                                                                                                 |
+| -------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/sample-accounts`     | Lists the sample accounts you manage                                                                                                                                 |
+| `GET`    | `/api/sample-accounts/:id` | Reads one                                                                                                                                                            |
+| `POST`   | `/api/sample-accounts`     | Imports people from DummyJSON: `{ "role": "founder", "count": 3, "visibility": "private" }`. `visibility` is `private` (1–5 people) or `everyone` (moderators, 1–10) |
+| `PUT`    | `/api/sample-accounts/:id` | Edits the name and profile fields: `{ "values": { "bio": "…" } }`                                                                                                    |
+| `DELETE` | `/api/sample-accounts/:id` | Deletes one, closing its rooms and requests like any account deletion                                                                                                |
+
+Imports are limited to 6 a minute per account, as DummyJSON is a free service. The code is in `server/sample-accounts.js`, and `tests/sample-accounts.test.js` and `tests/rest.test.js` cover every route.
+
+### Workspace resources
+
+The main things a person works with are also resources. Each is a thin layer over the same workspace calls the app makes through `POST /api/action`, so sessions, ownership and validation are checked in one place. Every route needs `Authorization: Bearer <token>`. `role` (`founder` or `mentor`, defaulting to the account's current role) picks which side of the account to read. Bad input answers 400 with a message per field, a failed profile check 422, something that isn't yours 404, and the wrong method 405 with an `Allow` header.
+
+| Method  | Path                      | Does                                                                                                                                                                                                                               |
+| ------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`   | `/api/matches`            | One page (12) of Matches, searched, filtered and sorted on the server: `tab` (suggested, saved, browse), `search`, `type`, `industry`, `engagement`, `minFit`, `maxPrice`, `availableNow`, `freeOnly`, `sort` (fit, trust), `page` |
+| `GET`   | `/api/matches/:id`        | One profile with its fit score, the factors behind it, whether you saved it and your room with them                                                                                                                                |
+| `GET`   | `/api/profile`            | Your profile                                                                                                                                                                                                                       |
+| `PUT`   | `/api/profile`            | Changes profile fields: `{ "values": { "bio": "…" } }`. Fields you don't send keep their value. Photos change from Edit profile                                                                                                    |
+| `GET`   | `/api/rooms`              | Your rooms, most recent activity first                                                                                                                                                                                             |
+| `GET`   | `/api/rooms/:id`          | One room                                                                                                                                                                                                                           |
+| `POST`  | `/api/rooms/:id/messages` | Sends a message: `{ "message": "…" }` (201)                                                                                                                                                                                        |
+| `GET`   | `/api/notifications`      | Your Updates; `?unread=true` for unread only                                                                                                                                                                                       |
+| `PATCH` | `/api/notifications/:id`  | Marks one read: `{ "read": true }`                                                                                                                                                                                                 |
+
+The **Matches** page uses `GET /api/matches`: typing a search waits 250 ms for a pause, other changes ask at once, a newer request replaces an older one, and a live update asks again. The first page loads behind placeholder cards; after that the last results stay on screen while the next load, and a failed request offers **Try again**. The code is in `server/rest.js` and `src/data/match-query.js` (shared by the server and the page), and `tests/rest.test.js` covers every route.
 
 ### Live updates
 

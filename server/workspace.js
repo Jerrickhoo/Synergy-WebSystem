@@ -143,6 +143,8 @@ import {
   applySampleEdit,
   isSampleAccount,
   maxImport,
+  maxPersonalImport,
+  maxPersonalSamples,
   sampleAccount,
   sampleRoles,
   sampleSummary,
@@ -1379,7 +1381,12 @@ export function createWorkspace(file, options = {}) {
   function simulatedAcceptor(account, other) {
     if (other.deletedAt || account.demoSample || account.sample) return false;
     if (account.demo)
-      return Boolean(options.demoMode && other.demo && other.demoSample);
+      return Boolean(
+        options.demoMode &&
+        ((other.demo && other.demoSample) ||
+          // People a preview account added from DummyJSON for itself.
+          (other.sample && other.sample.ownerId === account.id)),
+      );
     return Boolean(other.sample && !other.demo);
   }
   function directoryVisible(other, account) {
@@ -1387,6 +1394,8 @@ export function createWorkspace(file, options = {}) {
       other.id !== account.id &&
       !other.deletedAt &&
       (!other.demo || (account.demo && other.demoSample && options.demoMode)) &&
+      // A private sample account shows only to the account that added it.
+      (!other.sample?.ownerId || other.sample.ownerId === account.id) &&
       !other.suspended &&
       !retiredDevAccount(other) &&
       other.profileVisible !== false &&
@@ -3805,22 +3814,74 @@ export function createWorkspace(file, options = {}) {
     close: () => storage.close(),
     accounts,
     features,
-    // Moderator-only CRUD for sample accounts (server/sample-accounts.js).
-    // People come from DummyJSON; api.js fetches them and hands them to create.
+    // CRUD for sample accounts (server/sample-accounts.js). People come from
+    // DummyJSON; api.js fetches them and hands them to create. Moderators add
+    // people for everyone; anyone else adds a few private ones, shown only in
+    // their own Matches, and sees and changes only those.
     sampleAccounts: {
       authorize(token) {
         const account = authenticate(token);
-        if (!features.isAdmin(account)) fail("Moderator access required.", 403);
-        return account;
+        return { account, admin: features.isAdmin(account) };
       },
-      target(id) {
+      // Whether `viewer` may read and change `sample`.
+      manages({ account, admin }, sample) {
+        const owner = sample.sample.ownerId;
+        return owner ? owner === account.id : admin;
+      },
+      target(id, actor) {
         const account =
           typeof id === "string" && Object.hasOwn(db.accounts, id)
             ? db.accounts[id]
             : null;
-        if (!isSampleAccount(account))
+        // Someone else's private people read as missing, not forbidden.
+        if (
+          !isSampleAccount(account) ||
+          (actor && !this.manages(actor, account))
+        )
           fail("That sample account doesn't exist.", 404);
         return account;
+      },
+      // Who the new people belong to and how many to fetch, checked before
+      // DummyJSON is called. `visibility` is "everyone" (moderators only) or
+      // "private"; it defaults to everyone for moderators.
+      plan(token, input) {
+        const actor = this.authorize(token);
+        const visibility =
+          input.visibility ?? (actor.admin ? "everyone" : "private");
+        if (!["everyone", "private"].includes(visibility))
+          fail("Choose everyone or private.", 400, {
+            visibility: "Use everyone or private.",
+          });
+        if (visibility === "everyone" && !actor.admin)
+          fail("Only moderators add sample people for everyone.", 403);
+        if (visibility === "everyone")
+          return { ...actor, ownerId: null, count: this.count(input.count) };
+        const count = Number(input.count ?? 1);
+        if (!Number.isInteger(count) || count < 1 || count > maxPersonalImport)
+          fail(
+            `Add between 1 and ${maxPersonalImport} people at a time.`,
+            400,
+            {
+              count: `Choose 1 to ${maxPersonalImport}.`,
+            },
+          );
+        const room = maxPersonalSamples - this.owned(actor.account.id).length;
+        if (room <= 0)
+          fail(
+            `You already have ${maxPersonalSamples} sample people. Remove some, then try again.`,
+            409,
+          );
+        return {
+          ...actor,
+          ownerId: actor.account.id,
+          count: Math.min(count, room),
+        };
+      },
+      owned(ownerId) {
+        return Object.values(db.accounts).filter(
+          (account) =>
+            isSampleAccount(account) && account.sample.ownerId === ownerId,
+        );
       },
       role(value) {
         if (!sampleRoles.includes(value))
@@ -3837,43 +3898,62 @@ export function createWorkspace(file, options = {}) {
           });
         return count;
       },
-      // DummyJSON ids already imported for `role`, so a person isn't added twice.
-      importedIds(role) {
+      // DummyJSON ids already imported for `role` that this owner (or, for
+      // null, everyone) would see, so a person isn't shown twice.
+      importedIds(role, ownerId = null) {
         return new Set(
           Object.values(db.accounts)
             .filter(
               (account) =>
-                isSampleAccount(account) && account.sample.role === role,
+                isSampleAccount(account) &&
+                account.sample.role === role &&
+                (!account.sample.ownerId || account.sample.ownerId === ownerId),
             )
             .map((account) => account.sample.sourceId),
         );
       },
+      // Moderators: the shared ones and their own private ones. Everyone
+      // else: their own.
       list(token) {
-        this.authorize(token);
+        const actor = this.authorize(token);
         return {
           accounts: Object.values(db.accounts)
-            .filter(isSampleAccount)
+            .filter(
+              (account) =>
+                isSampleAccount(account) && this.manages(actor, account),
+            )
             .sort((a, b) =>
               b.sample.createdAt.localeCompare(a.sample.createdAt),
             )
             .map(sampleSummary),
+          limit: actor.admin ? null : maxPersonalSamples,
         };
       },
       read(token, id) {
-        this.authorize(token);
-        return { account: sampleSummary(this.target(id)) };
+        const actor = this.authorize(token);
+        return { account: sampleSummary(this.target(id, actor)) };
       },
-      create(token, role, users) {
-        this.authorize(token);
+      create(token, role, users, ownerId = null) {
+        const actor = this.authorize(token);
         this.role(role);
-        const added = users.map((user) => sampleAccount(user, role, now()));
+        if (ownerId && ownerId !== actor.account.id)
+          fail("Add sample people for your own account.", 403);
+        if (!ownerId && !actor.admin)
+          fail("Only moderators add sample people for everyone.", 403);
+        // Checked again: another request may have added some meanwhile.
+        const room = ownerId
+          ? maxPersonalSamples - this.owned(ownerId).length
+          : users.length;
+        const added = users
+          .slice(0, Math.max(0, room))
+          .map((user) => sampleAccount(user, role, now(), ownerId));
         for (const account of added) db.accounts[account.id] = account;
         if (added.length) save();
         return { accounts: added.map(sampleSummary) };
       },
       update(token, id, values) {
-        this.authorize(token);
-        const account = this.target(id);
+        const actor = this.authorize(token);
+        const account = this.target(id, actor);
         const { errors } = applySampleEdit(account, values, now());
         // An edit with errors changes nothing.
         if (errors) fail("Check the highlighted fields.", 400, errors);
@@ -3881,8 +3961,8 @@ export function createWorkspace(file, options = {}) {
         return { account: sampleSummary(account) };
       },
       remove(token, id) {
-        this.authorize(token);
-        accounts.remove(this.target(id));
+        const actor = this.authorize(token);
+        accounts.remove(this.target(id, actor));
         return { ok: true, id };
       },
     },

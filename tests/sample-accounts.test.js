@@ -214,20 +214,21 @@ test("moderators create, read, update and delete sample accounts over HTTP", asy
   assert.ok(!after.founders.some((p) => p.name === "Renamed Labs"));
 });
 
-test("only moderators reach sample accounts, and a failed import adds nothing", async (t) => {
+test("only moderators add sample people for everyone, and a failed import adds nothing", async (t) => {
   const { call, signup, offline } = await fixture(t);
   const founder = await signup("founder@example.com");
   assert.equal((await call("GET", "sample-accounts")).status, 401);
-  assert.equal(
-    (await call("GET", "sample-accounts", undefined, founder)).status,
-    403,
+  // Anyone else sees only the private people they added: none yet.
+  assert.deepEqual(
+    (await call("GET", "sample-accounts", undefined, founder)).result.accounts,
+    [],
   );
   assert.equal(
     (
       await call(
         "POST",
         "sample-accounts",
-        { role: "founder", count: 1 },
+        { role: "founder", count: 1, visibility: "everyone" },
         founder,
       )
     ).status,
@@ -440,4 +441,129 @@ test("showcase accounts left from before are deleted at start-up, sample account
   assert.throws(() =>
     w.login({ email: "brightlane@showcase.test", password: "synergy-demo" }),
   );
+});
+
+const startupProfile = {
+  bio: "Student budgeting tools",
+  offer: "Product Design",
+  need: "Beta Testers",
+  industry: "EdTech",
+  stage: "idea",
+  teamSize: "3",
+};
+
+test("anyone adds a few private sample people that only they see in Matches", async (t) => {
+  const { call, signup } = await fixture(t);
+  const alex = await signup("alex@example.com");
+  const blair = await signup("blair@example.com");
+  for (const token of [alex, blair])
+    assert.equal(
+      (await call("PUT", "profile", { values: startupProfile }, token)).status,
+      200,
+    );
+  const browse = async (token) =>
+    (await call("GET", "matches?tab=browse", undefined, token)).result;
+  assert.equal((await browse(alex)).total, 1); // Blair
+
+  // A private import defaults for anyone who isn't a moderator.
+  const added = await call(
+    "POST",
+    "sample-accounts",
+    { role: "founder", count: 3 },
+    alex,
+  );
+  assert.equal(added.status, 201);
+  assert.equal(added.result.accounts.length, 3);
+  assert.ok(added.result.accounts.every((account) => account.private));
+  assert.equal((await browse(alex)).total, 4);
+  assert.equal((await browse(blair)).total, 1); // Alex only
+  // Over the per-import limit.
+  const tooMany = await call(
+    "POST",
+    "sample-accounts",
+    { role: "founder", count: 6 },
+    alex,
+  );
+  assert.equal(tooMany.status, 400);
+  assert.ok(tooMany.result.fields.count);
+
+  // Only the owner reads, edits and deletes them.
+  const [first] = added.result.accounts;
+  assert.equal(
+    (await call("GET", `sample-accounts/${first.id}`, undefined, blair)).status,
+    404,
+  );
+  assert.equal(
+    (
+      await call(
+        "PUT",
+        `sample-accounts/${first.id}`,
+        { values: { bio: "Changed" } },
+        blair,
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (await call("DELETE", `sample-accounts/${first.id}`, undefined, blair))
+      .status,
+    404,
+  );
+  assert.equal(
+    (await call("GET", "sample-accounts", undefined, alex)).result.accounts
+      .length,
+    3,
+  );
+  assert.equal(
+    (await call("DELETE", `sample-accounts/${first.id}`, undefined, alex))
+      .status,
+    200,
+  );
+  assert.equal((await browse(alex)).total, 3);
+
+  // Deleting the account deletes the people it added.
+  assert.equal(
+    (
+      await call(
+        "POST",
+        "account/delete",
+        { password: "private-password", confirmation: "DELETE" },
+        alex,
+      )
+    ).status,
+    200,
+  );
+  const mod = await signup("mod@example.com");
+  assert.deepEqual(
+    (await call("GET", "sample-accounts", undefined, mod)).result.accounts,
+    [],
+  );
+});
+
+test("a personal import stops at 20 people", async (t) => {
+  const { call, signup } = await fixture(t);
+  const alex = await signup("alex@example.com");
+  for (let i = 0; i < 4; i++)
+    assert.equal(
+      (
+        await call(
+          "POST",
+          "sample-accounts",
+          { role: i % 2 ? "mentor" : "founder", count: 5 },
+          alex,
+        )
+      ).status,
+      201,
+    );
+  const full = await call(
+    "POST",
+    "sample-accounts",
+    { role: "founder", count: 1 },
+    alex,
+  );
+  assert.equal(full.status, 409);
+  assert.match(full.result.error, /20/);
+  const listed = (await call("GET", "sample-accounts", undefined, alex)).result;
+  assert.equal(listed.accounts.length, 20);
+  assert.equal(listed.limit, 20);
 });

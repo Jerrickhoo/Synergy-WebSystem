@@ -183,8 +183,14 @@ export async function fetchDummyUsers(
   return fresh.slice(0, count);
 }
 
-// A new account record for one imported person.
-export function sampleAccount(user, role, at = Date.now()) {
+// Anyone signed in can add a few people for themselves (shown only in their
+// own Matches); moderators add them for everyone.
+export const maxPersonalImport = 5;
+export const maxPersonalSamples = 20;
+
+// A new account record for one imported person. With `ownerId`, the person
+// is private to that account: only its owner sees them in Matches.
+export function sampleAccount(user, role, at = Date.now(), ownerId = null) {
   const stamp = new Date(at).toISOString();
   const { name, profile } = sampleProfile(user, role);
   const id = `sample-${randomUUID()}`;
@@ -211,7 +217,13 @@ export function sampleAccount(user, role, at = Date.now()) {
     });
   return {
     id,
-    sample: { source: "dummyjson", sourceId: user.id, role, createdAt: stamp },
+    sample: {
+      source: "dummyjson",
+      sourceId: user.id,
+      role,
+      createdAt: stamp,
+      ...(ownerId ? { ownerId } : {}),
+    },
     email,
     // Random, unusable credentials: sample accounts can't be signed in to.
     salt: randomBytes(16).toString("hex"),
@@ -260,6 +272,8 @@ export function sampleSummary(account) {
     sourceId: account.sample.sourceId,
     createdAt: account.sample.createdAt,
     updatedAt: account.sample.updatedAt || null,
+    // Private: shown only in the Matches of the account that added it.
+    private: Boolean(account.sample.ownerId),
     profile: Object.fromEntries(
       editableFields[role].map((key) => [key, profile[key] ?? ""]),
     ),

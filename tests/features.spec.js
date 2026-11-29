@@ -1093,6 +1093,8 @@ test("mobile discovery keeps the first action visible and lets partners agree on
     .getByLabel("Search matches", { exact: true })
     .fill("MobilePartner");
   const view = page.getByRole("button", { name: /^View match/ });
+  // The server answers the search after a short pause in typing.
+  await expect(view).toHaveCount(1);
   await expect(view).toBeInViewport();
   await view.click();
   await openRequest(page);

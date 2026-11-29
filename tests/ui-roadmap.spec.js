@@ -72,9 +72,13 @@ async function saved(request, user) {
   });
   return decode(await response.text()).state;
 }
-// Let entrance animations settle so layout and contrast are measured at rest.
-const settled = (page) =>
-  page.evaluate(() =>
+// Let loading regions (such as Matches, which asks the server) finish, then
+// entrance animations settle, so layout and contrast are measured at rest.
+const settled = async (page) => {
+  await page.waitForFunction(
+    () => !document.querySelector('[aria-busy="true"]'),
+  );
+  return page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
@@ -84,6 +88,7 @@ const settled = (page) =>
         .map((animation) => animation.finished.catch(() => {})),
     ),
   );
+};
 async function accessible(page) {
   await settled(page);
   const result = await new AxeBuilder({ page })

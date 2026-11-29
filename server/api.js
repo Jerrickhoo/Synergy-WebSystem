@@ -16,6 +16,7 @@ import { diskBlobs } from "./blobs.js";
 import { fetchDummyUsers } from "./sample-accounts.js";
 import { StorageConflict } from "./firestore-storage.js";
 import { createEventStreams } from "./events.js";
+import { restRoute } from "./rest.js";
 import {
   attemptEmail,
   clientAddress,
@@ -242,12 +243,17 @@ export function createApi({
         if (id)
           return send(200, samples.update(token, id, input.values ?? input));
         const role = samples.role(input.role);
-        const count = samples.count(input.count);
+        const { account, ownerId, count } = samples.plan(token, input);
+        // DummyJSON is someone else's free service: a few imports a minute.
+        if (!allowAttempt([[`sample-import:${account.id}`, 6]]))
+          return send(429, {
+            error: "That's a lot of imports at once. Try again in a minute.",
+          });
         let users;
         try {
           users = await fetchDummyUsers(count, {
             fetch: sampleFetch,
-            skipIds: samples.importedIds(role),
+            skipIds: samples.importedIds(role, ownerId),
           });
         } catch (error) {
           throw new WorkspaceError(error.message, 502);
@@ -257,7 +263,21 @@ export function createApi({
             "Everyone DummyJSON offered is already a sample account. Delete some, then try again.",
             409,
           );
-        return send(201, samples.create(token, role, users));
+        return send(201, samples.create(token, role, users, ownerId));
+      }
+      // Matches, profile, rooms and Updates as resources (server/rest.js).
+      const resource = await restRoute({
+        req,
+        url,
+        token,
+        workspace,
+        readJson,
+        foreignOrigin,
+      });
+      if (resource) {
+        for (const [key, value] of Object.entries(resource.headers || {}))
+          res.setHeader(key, value);
+        return send(resource.status, resource.body);
       }
       if (req.method !== "POST")
         return send(404, { error: "Endpoint unavailable." });

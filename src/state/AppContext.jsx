@@ -1293,6 +1293,8 @@ export function AppProvider({ children }) {
         onAction,
         onSubmit,
         integrationRequest,
+        // Fetch the workspace now (after a change made outside /api/action).
+        refreshWorkspace: () => refreshNow.current?.(),
         accountEmailRequest,
         onUpload,
         downloadFile,

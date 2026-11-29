@@ -192,6 +192,14 @@ export function accountControls({
     },
   };
   function removeAccount(account) {
+    // Sample people this account added for itself go with it.
+    for (const sample of Object.values(getDb().accounts))
+      if (
+        sample.sample?.ownerId === account.id &&
+        !sample.deletedAt &&
+        sample !== account
+      )
+        removeAccount(sample);
     clearIntroductions(account, null, "account-deleted");
     closeRooms(
       account,
