@@ -116,6 +116,26 @@ test("the mentor's next step ranks expiring requests, then their turn, then othe
   delete state.rooms["held-room"];
   state.mentorRequests.pop();
   assert.equal(step(state).command.requestId, "req-later");
+  // D15 (QA run, Nov 30): with nothing urgent, the step names the request
+  // Home shows first (the ranked order), not one that expires a little
+  // sooner further down.
+  state.mentorRequests = [
+    {
+      id: "req-best",
+      name: "Best Match Co",
+      expiresAt: new Date(now + 7 * 24 * hours).toISOString(),
+    },
+    {
+      id: "req-other",
+      name: "Other Co",
+      expiresAt: new Date(now + 6 * 24 * hours).toISOString(),
+    },
+  ];
+  assert.equal(step(state).command.requestId, "req-best");
+  assert.equal(
+    step(state).title,
+    "Reply to Best Match Co's mentorship request",
+  );
 });
 
 test("asynchronous formats ask the mentor to deliver, and waiting names the founder", () => {

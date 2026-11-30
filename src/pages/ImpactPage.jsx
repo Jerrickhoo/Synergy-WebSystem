@@ -42,8 +42,14 @@ export default function ImpactPage() {
           <dl className="impact-stats">
             <div>
               <dt>Sessions held</dt>
-              <dd>{trust?.sessions.value || 0}</dd>
+              <dd>{trust?.heldSessions ?? (trust?.sessions.value || 0)}</dd>
             </div>
+            {trust?.deliveries > 0 && (
+              <div>
+                <dt>Answers and reviews delivered</dt>
+                <dd>{trust.deliveries}</dd>
+              </div>
+            )}
             <div>
               <dt>Founders helped</dt>
               <dd>{trust?.founders.value || 0}</dd>

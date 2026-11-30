@@ -46,7 +46,13 @@ export function createMentorPayments({
     );
   }
   function notify(payment, kind, text) {
-    for (const user of participants(payment))
+    for (const user of participants(payment)) {
+      if (
+        payment.upgrade &&
+        kind === "payment-due" &&
+        user.id !== payment.founderId
+      )
+        continue;
       event(
         user,
         user.id === payment.founderId ? "founder" : "mentor",
@@ -54,6 +60,7 @@ export function createMentorPayments({
         payment.roomId,
         { kind, page: payment.roomId ? undefined : "settings" },
       );
+    }
   }
   function publish(payment) {
     for (const user of participants(payment)) {
@@ -381,6 +388,10 @@ export function createMentorPayments({
       return true;
     }
     if (payment.upgrade) {
+      for (const user of participants(payment)) {
+        const info = user.state.rooms[payment.roomId]?.mentorship;
+        if (info?.upgrade?.format === payment.format) delete info.upgrade;
+      }
       notify(
         payment,
         "payment-lapsed",
@@ -488,7 +499,26 @@ export function createMentorPayments({
             format: proposal.format,
             upgrade: true,
           });
-          state.paymentCheckout = payment.providerRef;
+          // create() publishes to the stored rooms, but the caller saves this
+          // working copy, so it must carry the payment too, or the accepting
+          // participant's room never shows it.
+          const stored = user.state.rooms[room.id];
+          room.payment = structuredClone(payment);
+          if (stored?.paymentHistory)
+            room.paymentHistory = structuredClone(stored.paymentHistory);
+          // Once accepted, the checkout deadline replaces the proposal's
+          // reply deadline on both room copies.
+          proposal.expiresAt = payment.dueBy;
+          for (const participant of participants(payment)) {
+            const upgrade =
+              participant.state.rooms[room.id]?.mentorship.upgrade;
+            if (upgrade) upgrade.expiresAt = payment.dueBy;
+          }
+          // Only the founder pays. When the mentor accepts, the founder pays
+          // from the upgrade card in the room; opening checkout here would
+          // pin it to the mentor's pages instead.
+          if (state.role === "founder")
+            state.paymentCheckout = payment.providerRef;
           return true;
         }
         if (room.payment) {
@@ -607,33 +637,30 @@ export function createMentorPayments({
       }
     }
     if (payment.upgrade) {
+      const roomId = payment.roomId;
+      const mentorAccepts =
+        state.rooms[roomId]?.mentorship.upgrade?.proposedBy === "founder";
       const mentor = account(payment.mentorId);
-      const targetState = user.id === mentor.id ? state : mentor.state;
+      const accepter = mentorAccepts ? mentor : user;
+      const role = mentorAccepts ? "mentor" : "founder";
+      const targetState = mentorAccepts ? mentor.state : state;
       try {
-        acceptUpgrade(mentor, targetState, {
-          action: "accept-upgrade",
-          activeRoomId: payment.roomId,
-          values: {},
-        });
+        acceptUpgrade(
+          accepter,
+          targetState.role === role ? targetState : { ...targetState, role },
+          { action: "accept-upgrade", activeRoomId: roomId, values: {} },
+        );
       } catch {
-        // The accepting participant may be the founder.
-        try {
-          acceptUpgrade(user, state, {
-            action: "accept-upgrade",
-            activeRoomId: payment.roomId,
-            values: {},
-          });
-        } catch {
-          settle(payment, 0, payment.amount, "Upgrade no longer available");
-          return;
-        }
+        settle(payment, 0, payment.amount, "Upgrade no longer available");
+        return;
       }
       payment.upgrade = false;
-      if (user.id !== mentor.id)
-        state.rooms[payment.roomId] = structuredClone(
-          user.state.rooms[payment.roomId],
-        );
-      state.rooms[payment.roomId].terms.draft.price = payment.amount;
+      // The mentor's acceptance mirrors to the stored founder room. A
+      // founder's acceptance is already in the working copy for this action.
+      if (mentorAccepts && state !== user.state)
+        state.rooms[roomId] = structuredClone(user.state.rooms[roomId]);
+      state.rooms[roomId].terms.draft.price = payment.amount;
+      mentor.state.rooms[roomId].terms.draft.price = payment.amount;
     }
     const owner =
       state.rooms[payment.roomId] ||
@@ -891,8 +918,13 @@ export function createMentorPayments({
     if (isAdmin(user))
       state.pricingHistory = structuredClone(getDb().pricingHistory || []);
     state.paymentRecords = mine.map((p) => structuredClone(p));
+    // Checkout belongs to the payer. A reference saved on a mentor's state by
+    // an older build would otherwise pin the panel to every mentor page.
     state.paymentCheckoutData = mine.find(
-      (p) => p.providerRef === state.paymentCheckout,
+      (p) =>
+        p.providerRef === state.paymentCheckout &&
+        p.founderId === user.id &&
+        p.status === "due",
     );
     if (isAdmin(user))
       state.paymentModeration = Object.values(ledger())

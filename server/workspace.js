@@ -221,6 +221,22 @@ const overlap = (left, right) => {
     : 0;
 };
 const sharedOverlap = (a, b) => (overlap(a, b) + overlap(b, a)) / 2;
+// The stages a mentor chose in their application ("Idea", "Pre-seed") are
+// kept apart from the free-text startups they want to help. A founder at one
+// of those stages is a full stage fit. Whole names only, so "Seed" doesn't
+// match "Pre-seed"; "Idea stage" reads as "Idea".
+const stageKey = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/\bstages?\b/g, "")
+    .replace(/[^a-z0-9]/g, "");
+export const mentorStageMatch = (founderStage, mentorStages) =>
+  stageKey(founderStage) &&
+  (Array.isArray(mentorStages) ? mentorStages : []).some(
+    (item) => stageKey(item) === stageKey(founderStage),
+  )
+    ? 1
+    : 0;
 // `mentorFit` carries the scored mentor's Availability Fit and Format Fit
 // (0–1) from their live capacity; left out, both count as full. Pass `null`
 // when the scored profile is a founder seen by a mentor: those two factors
@@ -339,7 +355,10 @@ export function scoreProfile(
         ? "Audience size missing for an audience swap"
         : "";
   const stage = mentor
-    ? sharedOverlap(founder.stage, mentorProfile.startups)
+    ? Math.max(
+        sharedOverlap(founder.stage, mentorProfile.startups),
+        mentorStageMatch(founder.stage, mentorProfile.stages),
+      )
     : sizeFit === null
       ? stageFit
       : stageKnown
@@ -371,7 +390,8 @@ export function scoreProfile(
       ? !founder.industry || !mentorProfile.startups
       : !mine.industry || !theirs.industry,
     mentor
-      ? !founder.stage || !mentorProfile.startups
+      ? !founder.stage ||
+        (!mentorProfile.startups && !mentorProfile.stages?.length)
       : !stageKnown && sizeFit === null,
     preference === null,
     false,
@@ -1399,6 +1419,12 @@ export function createWorkspace(file, options = {}) {
       other.id !== account.id &&
       !other.deletedAt &&
       (!other.demo || (account.demo && other.demoSample && options.demoMode)) &&
+      // A preview works only with fictional profiles and its own sample
+      // people. No password account signs in while demo mode is on, so any
+      // other account, such as a dev login, could never answer it.
+      (!account.demo ||
+        (other.demo && other.demoSample) ||
+        other.sample?.ownerId === account.id) &&
       // A private sample account shows only to the account that added it.
       (!other.sample?.ownerId || other.sample.ownerId === account.id) &&
       !other.suspended &&
@@ -2941,6 +2967,7 @@ export function createWorkspace(file, options = {}) {
         fail("Choose a valid goal outcome.");
     }
     let partnerText;
+    let confirmedByBoth = false;
     if (input.action === "simulate-acceptance") {
       if (account.demoSample || account.sample)
         fail(
@@ -3455,6 +3482,12 @@ export function createWorkspace(file, options = {}) {
         room.progress = roomProgress(room);
         const who = displayName(account, state.role);
         const title = room.milestones[input.id]?.title;
+        // The partner who confirmed first only hears that it's done.
+        confirmedByBoth =
+          input.action === "confirm-milestone" &&
+          Boolean(
+            room.milestones[input.id]?.me && room.milestones[input.id]?.partner,
+          );
         partnerText =
           input.form === "chat-form"
             ? `${who} sent a message.`
@@ -3467,7 +3500,9 @@ export function createWorkspace(file, options = {}) {
                 : input.form === "terms-form"
                   ? `${who} updated the draft terms.`
                   : input.action === "confirm-milestone"
-                    ? `${who} confirmed “${title}”. Your confirmation is needed.`
+                    ? confirmedByBoth
+                      ? `${who} confirmed “${title}”. It's now confirmed by both of you.`
+                      : `${who} confirmed “${title}”. Your confirmation is needed.`
                     : input.form === "evidence"
                       ? `${who} added proof to “${title}”.`
                       : input.action === "dispute"
@@ -3516,9 +3551,8 @@ export function createWorkspace(file, options = {}) {
         kind:
           input.form === "review-form" && room.status === "reviewed"
             ? "review-release"
-            : ["lock-terms", "confirm-milestone", "dispute"].includes(
-                  input.action,
-                )
+            : ["lock-terms", "dispute"].includes(input.action) ||
+                (input.action === "confirm-milestone" && !confirmedByBoth)
               ? "confirmation"
               : input.action === "launch-room"
                 ? "review"

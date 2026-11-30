@@ -42,7 +42,7 @@ const emailText = {
     "Your mentor accepted your request.",
   ],
   "session-reminder": [
-    "Mentorship session tomorrow",
+    "Mentorship session within 24 hours",
     "Your scheduled mentorship session is coming up. Check your schedule and prep.",
   ],
   "attendance-needed": [

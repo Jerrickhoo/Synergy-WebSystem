@@ -111,13 +111,17 @@ export function formValidation(form) {
             : "";
         const message = custom
           ? custom
-          : validity.valueMissing
-            ? `${label} is required.`
-            : validity.typeMismatch && input.type === "email"
-              ? "Enter a valid email address, like you@example.com."
-              : validity.tooShort
-                ? `Use at least ${input.minLength} characters for ${label.toLowerCase()}.`
-                : input.validationMessage;
+          : // A pattern can say what it expects, e.g. "Type DELETE…", where the
+            // browser only says "Please match the requested format." (D19).
+            validity.patternMismatch && input.dataset.patternMessage
+            ? input.dataset.patternMessage
+            : validity.valueMissing
+              ? `${label} is required.`
+              : validity.typeMismatch && input.type === "email"
+                ? "Enter a valid email address, like you@example.com."
+                : validity.tooShort
+                  ? `Use at least ${input.minLength} characters for ${label.toLowerCase()}.`
+                  : input.validationMessage;
         return [fieldName(input), message];
       }),
   );

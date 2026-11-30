@@ -20,7 +20,7 @@ npm.cmd run dev
 
 Open the URL printed by Vite, normally `http://localhost:5173`. Run TC-01 and the discovery checks TC-13 through TC-18 in this mode. The fictional directory contains 19 startups and 14 mentors, and every standard tag is offered by at least two of them. Open Rafael Lim’s profile to see weekly Office Hours and Impact from three fictional completed engagements.
 
-Role previews cannot discover or connect with one another. Do not use them to test acceptance, shared rooms or two-party reviews. Signing in with new credentials creates a preview account; signing in again with the same email and password returns to it from any tab. Use a different email for a fresh account.
+Role previews cannot discover or connect with one another. Previews see only these fictional profiles and the sample people they add themselves; the built-in dev logins and other password accounts never appear, since none of them can sign in while demo mode is on. Do not use previews to test acceptance, shared rooms or two-party reviews. Signing in with new credentials creates a preview account; signing in again with the same email and password returns to it from any tab. Use a different email for a fresh account.
 
 ### Pass B: shared workflows with local accounts
 
@@ -33,7 +33,7 @@ $env:SYNERGY_ADMIN_EMAILS = 'qa-moderator@example.com'
 npm.cmd run dev
 ```
 
-Keep this server running throughout the main flow. A server restart invalidates sessions, but saved accounts and collaboration records remain. When a restart is required, retain the same `SYNERGY_DATA_FILE` value and sign in again. Generating another filename starts another workspace.
+Keep this server running throughout the main flow. Sessions are saved with the workspace, so a restart keeps people signed in, and saved accounts and collaboration records remain. When a restart is required, retain the same `SYNERGY_DATA_FILE` value. Generating another filename starts another workspace.
 
 Create the following accounts through **Create account**, using separate independently opened tabs or browser profiles. Avoid duplicating an already signed-in tab because the browser may copy its session storage. Use an 8+ character test password, for example `Synergy-QA-2026!`.
 
@@ -47,20 +47,19 @@ Create the following accounts through **Create account**, using separate indepen
 
 Local accounts are used only on this server. They do not require email delivery or external authentication.
 
-Use these profile values so the test accounts can find each other. Fill **Your name** with the actor name above. Optional preferences can be expanded below the main profile fields.
+Use these profile values so the test accounts can find each other. Fill **Your name** with the actor name above. Founders pick needs and offers from the standard tags; a tag can't be both something a startup needs and something it offers.
 
-| Field                   | A                                   | B                                     | M                                  |
-| ----------------------- | ----------------------------------- | ------------------------------------- | ---------------------------------- |
-| About me                | Building accessible student tools   | Helping student teams test and launch | Advising early startup teams       |
-| What I offer            | Technical development, beta testing | Beta testing, product feedback        | Product feedback, product strategy |
-| What I need             | Beta testing, product feedback      | Technical development, beta testing   | Focused questions                  |
-| Industry                | EdTech                              | EdTech                                | Not applicable                     |
-| Stage                   | Idea                                | Idea                                  | Not applicable                     |
-| Team size               | 3                                   | 3                                     | Not applicable                     |
-| Expertise areas         | Not applicable                      | Not applicable                        | Product feedback, product strategy |
-| Availability            | Not applicable                      | Not applicable                        | Weekly                             |
-| Startups I want to help | Not applicable                      | Not applicable                        | EdTech idea stage                  |
-| Goals for collaborating | Validate onboarding                 | Validate onboarding                   | Validate onboarding                |
+| Field         | A                                    | B                                     |
+| ------------- | ------------------------------------ | ------------------------------------- |
+| Startup name  | AlphaLearn                           | BetaBench                             |
+| Description   | Building accessible student tools    | Helping student teams test and launch |
+| Industry      | EdTech                               | EdTech                                |
+| Stage         | Idea                                 | Idea                                  |
+| Team size     | 3                                    | 3                                     |
+| Needs (tags)  | Beta Testers, Product Feedback       | Technical Development, User Research  |
+| Offers (tags) | Technical Development, User Research | Beta Testers, Product Feedback        |
+
+M signs up as **Mentor** and completes the eight-step mentor application (TC-72): verification, then expertise Product Feedback, Beta Testers and User Research, capacity, all five formats, no conflicts, the guidelines, a short introduction, then stages `Idea` and industries `EdTech`. Admin approves the application before M can appear in Matches.
 
 Give O a completed founder profile using A's values and O's own name. Admin only needs a completed profile if testing discovery from that account.
 
@@ -83,14 +82,14 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 **Mode:** Pass A.
 
 1. Submit the sign-in form empty and inspect the field errors. Then try `notanemail` as the email.
-2. Enter a new email address and any password. Choose **Founder** in **Prototype role** and select **Sign in**.
+2. Enter a new email address and any password. Choose **Founder** in **I'm signing in as** and select **Sign in**.
 3. Choose **Explore with a sample startup**. Visit Home, Matches and Profile, then refresh.
 4. Open a new tab and sign in with the same email and a different password, then with the same password.
 5. Sign out through the confirmation dialog, then repeat with a new email and **Mentor**.
-6. Sign in with another new email as **Founder** and choose **Set up my startup**. Describe “Shiftly is staff scheduling software for independent restaurants. We are a seed-stage team of 6 with 40 paying restaurants, but churn spikes after month two. We need help with pricing strategy and customer retention. We can offer intros to restaurant operators and product feedback.”, select **Suggest profile details** and review the list.
+6. Sign in with another new email as **Founder** and choose **Set up my startup**. Enter Startup name `Shiftly`, a description, Industry SaaS, Stage Seed and Team size 6. Pick **Pricing Strategy** under what Shiftly needs and **Distribution** and **Product Feedback** under what it can offer. Check the **Finish your profile** list, then fill **Your name** and select **Save profile**.
 7. With that founder signed in, open a room in one tab, then sign in from a second tab with the same credentials as **Mentor**. Confirm the switch, return to the first tab and refresh.
 
-**Expected:** Empty inputs and `notanemail` are rejected. Any well-formed email works without delivery. A new founder account asks how to start; the sample opens Maria Santos’s editable profile, refresh retains the session, and the new tab with the same credentials returns to the same profile and rooms. A different password shows “That email is already used in this preview. Use the same password as before, or a different email.” and creates nothing. Mentor previews open ready to mentor without the choice. **Set up my startup** opens Edit profile with an empty, focused description box and no persona name or photo. The review suggests Startup name “Shiftly”, What I need “Pricing strategy, Customer retention” and Stage Seed (“Pre-seed” descriptions stay Pre-seed), and the checklist lists Your name until it is filled. Suggestions then include pricing and retention mentors only. Signing in as the other role shows “You were last using Synergy as a founder. Switch to mentor? Other open tabs will switch too.” After switching, the first tab’s room reads “This room belongs to your founder profile” with **Switch to founder**, which reopens it. No sample rooms, messages, ratings or activity are inserted. Preview help explains the connection limitation.
+**Expected:** Empty inputs and `notanemail` are rejected. Any well-formed email works without delivery. A new founder account asks how to start; the sample opens Maria Santos’s editable profile, refresh retains the session, and the new tab with the same credentials returns to the same profile and rooms. A different password shows “That email is already used in this preview. Use the same password as before, or a different email.” and creates nothing. Mentor previews open ready to mentor without the choice. **Set up my startup** opens Edit profile with every field empty and no persona name or photo. Needs and offers are standard tags, and a tag can't be both. The checklist lists Your name until it is filled, then reads **Ready for Matches**. Suggested then lists pricing mentors and startups only; other profiles appear under Other matches. Signing in as the other role shows “You were last using Synergy as a founder. Switch to mentor? Other open tabs will switch too.” After switching, the first tab’s room reads “This room belongs to your founder profile” with **Switch to founder**, which reopens it. No sample rooms, messages, ratings or activity are inserted. Preview help explains the connection limitation.
 
 ### TC-02 - Local signup validation
 
@@ -105,7 +104,7 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 
 ### TC-03 - Clean accounts and duplicate email
 
-1. Inspect A's Home, Rooms, Introductions, Calendar and Profile before completing the profile.
+1. Inspect A's Home, Matches, Requests, Rooms and Profile before completing the profile.
 2. In independently opened tabs, create B, M, O and Admin.
 3. In a signed-out tab, attempt signup with A's email again.
 
@@ -121,7 +120,7 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 
 ### TC-05 - Workspace navigation and route recovery
 
-1. Visit Home, Matches, Introductions, Rooms, Calendar, Profile, Updates and Settings through navigation.
+1. Visit Home, Matches, Requests, Rooms, Activity, Profile (the photo at the top right), Updates and Settings through navigation.
 2. Use browser Back and Forward, then refresh on Calendar and Profile.
 3. Open `/#/rooms/does-not-exist`, `/#/matches/does-not-exist` and an unknown route such as `/#/unknown`.
 4. Open a protected workspace URL in a signed-out tab.
@@ -135,7 +134,7 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 3. Open Mentees with no mentorships, then choose Review requests.
 4. Switch to a founder account and check the sidebar again.
 
-**Expected:** Mentors see Home, Requests, Mentees and Calendar, plus Updates and Settings. They do not see Matches, Introductions or Deal Rooms. Requests is titled "Requests" and says how many founders are waiting, or "No pending requests" when none are. Browse startups opens Matches. Mentees is titled "Mentees", and its empty state leads to Requests. Founders still see Matches, Introductions and Deal Rooms, and no Calendar item.
+**Expected:** Mentors see Home, Requests, Startups, Mentees, Calendar, Impact and Activity, plus Updates and Settings. Startups is the mentor's Matches, ranked by the needs they can help with; they see no Rooms item. Requests says how many founders are waiting, or "No new mentorship requests" when none are. Browse startups opens Startups. Mentees is titled "Mentees", and its empty state leads to Requests. Founders see Home, Matches, Requests, Rooms and Activity, and no Calendar item.
 
 ### TC-06 - Founder profile validation and save
 
@@ -164,13 +163,13 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 
 **Expected:** The unsaved founder draft survives same-tab navigation and role switching, including custom-select values. It does not replace the mentor draft or published profile. Cancel discards the draft and restores saved values. Drafts are scoped to the current tab and role.
 
-### TC-09 - Optional preferences and community disclosures
+### TC-09 - Working style and verification
 
-1. Edit a profile, expand **Optional collaboration preferences and tags**, set goals, engagement preference and relevant tags, then save.
-2. Open **Affiliation verification and community tags** on the profile.
-3. Enter organization/evidence and a proposed tag without submitting. Collapse and reopen the disclosure.
+1. Edit a founder profile, choose **How do you like to work together?**, then save.
+2. On the profile, find the **Verification** card. Try **Request verification** with both fields empty, then enter **Who can vouch for you?** and **How can a moderator check it?** and submit.
+3. As a mentor applicant, propose a missing topic under **Missing a topic?** in the application's Expertise step (tag proposals exist only there).
 
-**Expected:** Saved preferences appear where applicable and persist. Disclosure toggling keeps entered values. Pending community requests are distinguished from approved vocabulary and verified affiliation.
+**Expected:** The working style persists and shows where applicable. Empty verification fields are refused. A submitted request reads **Pending review** with its steps, and is distinguished from a verified affiliation. A proposed topic is listed as yours and waits for a moderator; it isn't added to the shared tags until approved.
 
 ### TC-10 - Founder and mentor Home priorities
 
@@ -221,11 +220,11 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 
 **Dataset:** Use Pass A for enough results to paginate.
 
-1. In Browse all, check that **Sort by** starts on **Highest fit** and offers only **Highest fit** and **Completed collaborations**, then choose **Completed collaborations**.
+1. In Browse all, with no search text, check that **Sort by** starts on **Highest fit** and offers **Highest fit** and **Highest trust rating**, then choose **Highest trust rating**. Type a search and check that **Best match** is offered and chosen.
 2. Use **Next** and **Previous** where available.
 3. Apply a filter while on a later page.
 
-**Expected:** Fit sorts descending on every tab, including Browse all. Pagination retains the sort and never strands the tester on an invalid empty page after filtering. Zero completed-collaboration counts do not imply sample history.
+**Expected:** Fit sorts descending on every tab, including Browse all. Pagination retains the sort and never strands the tester on an invalid empty page after filtering. Profiles without reviews don't imply sample history.
 
 ### TC-16 - Saved matches
 
@@ -251,35 +250,35 @@ Copy the row for each case. Include the tested commit or working-tree version, t
 2. In browser developer tools, block one observed avatar image request and reload.
 3. Open that person's detail view, then remove the request block.
 
-**Expected:** A failed image falls back to usable initials instead of a broken image or missing identity. Discovery and profile actions remain usable.
+**Expected:** A failed image falls back to a generic person icon beside the name, never a broken image or a missing identity. Discovery and profile actions remain usable.
 
-## 5. Introductions and shared terms
+## 5. Requests and shared terms
 
 Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in independently. Use Browse all and search by exact prepared name if Suggested does not list a partner.
 
 ### TC-19 - Withdraw and decline introductions
 
-1. A opens B, chooses **Beta Testing Exchange** and selects **Express interest**.
-2. Check A's outgoing introduction and B's incoming introduction, then A selects **Withdraw**.
-3. Send another introduction; B selects **Decline**.
+1. A opens B, selects **Send a request**, keeps the suggested **Evaluation and Feedback** type and selects **Send request**.
+2. Check A's **Requests > Outgoing** and B's **Requests > Incoming**, then A selects **Withdraw**.
+3. Send another request; B selects **Decline**, then **Decline request** in the dialog.
 4. Refresh both tabs after each outcome.
 
 **Expected:** Both accounts agree on pending, withdrawn and declined state. Withdrawal or decline does not create a shared room. Refresh does not restore a pending request that has ended.
 
 ### TC-20 - Accept a founder exchange
 
-1. A sends B another Beta Testing Exchange introduction.
-2. B opens Introductions, checks A's current profile brief and selects **Accept introduction**.
+1. A sends B another Evaluation and Feedback request.
+2. B opens **Requests > Incoming**, checks A's profile brief and selects **Accept request**.
 3. A opens the resulting room through Rooms or its update.
 4. Record the room URL as **R-BETA**.
 
-**Expected:** Acceptance creates one shared Beta Testing Exchange room visible to both participants. The pending introduction clears. Repeated clicks or refresh do not create duplicate rooms.
+**Expected:** Acceptance creates one shared Evaluation and Feedback Deal Room visible to both participants. The pending request clears. Repeated clicks or refresh do not create duplicate rooms.
 
 ### TC-21 - Mentorship in both initiation directions
 
-1. A opens M, checks that the collaboration type is Mentorship, and sends an introduction.
+1. A opens M, selects **Request mentorship**, fills the problem, what was tried and the question, chooses **Single Session** and sends it.
 2. M inspects the founder's current needs and goals, then accepts. Record **R-MENTOR**.
-3. Separately, M sends O a mentorship introduction and O accepts. Record **R-REVERSE**.
+3. Separately, M opens O from **Startups**, selects **Send a request** and O accepts it from Requests. Record **R-REVERSE**.
 4. Inspect both participants' Rooms lists.
 
 **Expected:** Both founder-initiated and mentor-initiated mentorship work. Mentor connections offer Mentorship only. Each accepted request creates the correct shared room with consistent participant identity and request state.
@@ -287,17 +286,17 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 ### TC-22 - Save and mutually confirm terms
 
 1. In R-BETA, A enters Shared goal `Validate onboarding`, Scope and deliverables `Exchange feedback from five testers each`, Timeline `Two weeks`, Commitment `One feedback report each`, and an agreed compensation description.
-2. Select **Save draft**. B opens Terms and checks the saved text.
-3. A selects **Lock terms & start**. B reviews and selects **Accept shared terms**.
-4. Refresh both tabs. Repeat the agreement process in R-MENTOR using **Confirm mentoring agreement** and a **Mentoring arrangement** such as `Voluntary guidance`.
+2. Select **Save draft**. B opens Terms and checks the saved text. Pick the timeline on the calendar and choose a **Commitment**.
+3. A selects **Send for BetaBench’s approval**. B reviews and selects **Accept these terms**.
+4. Refresh both tabs. In R-MENTOR, the mentor confirms the goal with **Confirm goal** instead; mentorship rooms have no terms.
 
-**Expected:** Saved terms are shared; unsaved drafts stay local. The first confirmation waits for the partner. Both confirmations are required for the agreed state, which persists after refresh. Mentorship uses its own agreement labels.
+**Expected:** Saved terms are shared; unsaved drafts stay local. The first confirmation waits for the partner. Both confirmations are required for the agreed state (**Agreed by both** on the Agreement tab), which persists after refresh. A mentorship goal is confirmed by the mentor alone.
 
 ### TC-23 - Reopen terms and reconfirm
 
 **Prerequisite:** Agreed R-BETA with some milestone progress; run after TC-31 if needed.
 
-1. Select **Request changes / reopen terms**.
+1. On the Agreement tab, open **Propose changes to these terms**.
 2. Update scope and save or lock the revised terms.
 3. Check both accounts, then have the other participant accept the new terms.
 
@@ -324,7 +323,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-26 - Room list and next steps
 
-1. Open Rooms and compare **All rooms**, **In progress**, **Completed** and **Closed** under **Show rooms**.
+1. Open Rooms and compare **All rooms**, **Active**, **Completed** and **Closed** in the room filter.
 2. Open an active room, inspect progress and next-step guidance, and use **All rooms** to return.
 3. Revisit the filters after completion and closure cases.
 
@@ -332,7 +331,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-27 - Create and validate tasks
 
-1. In R-BETA's **Task board**, select **+ Add task** and submit with no title.
+1. In R-BETA's Milestones tab, open **Task board · optional room tool**, select **Add task** and submit with no title.
 2. Create `Review onboarding checklist`, with a description, B as Owner, High priority, tomorrow's Due date and a Linked milestone.
 3. Create another unassigned task without an optional date or milestone.
 
@@ -357,8 +356,8 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-30 - Milestone prerequisites and UTC deadlines
 
-1. In an unagreed room, open Milestones and inspect **Confirm yours** and the completion action.
-2. After both accept terms, set a milestone's **Due date (UTC)** to tomorrow and save.
+1. In an unagreed room, open Milestones and inspect **Mark as done** and the completion blockers.
+2. After both accept terms, open a milestone's **More** menu, set **Due date** (a UTC date) to tomorrow and select **Save date and owner**.
 3. Set another unconfirmed milestone to yesterday, then change or clear that date.
 4. Inspect the labels, Updates and Calendar.
 
@@ -366,7 +365,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-31 - Evidence descriptions and private file uploads
 
-1. In R-BETA, use **Attach evidence** on Testing round. Enter a description or link and select **Attach**.
+1. In R-BETA, use **Attach proof** on Testing round. Enter a link or description and select **Add proof**.
 2. On Feedback submitted, upload `qa-evidence.txt` or a valid PDF/image using **Upload file**.
 3. B downloads the file and verifies its contents. Refresh and download again.
 4. After confirming the evidence milestone, replace its evidence and inspect both participants' confirmation state.
@@ -383,7 +382,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-33 - Independent milestone confirmations
 
-1. In agreed R-BETA, A selects **Confirm yours** on Scope defined.
+1. In agreed R-BETA, A selects **Mark as done** on Testers assigned.
 2. Inspect B's view before B confirms, then have B confirm the same milestone.
 3. Try confirming an evidence-required milestone without evidence.
 
@@ -391,9 +390,9 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-34 - Propose, withdraw, reject and accept milestone revisions
 
-1. On a milestone with existing evidence, open **Propose title or scope revision**, enter a revised title/scope and send it for approval.
+1. On a milestone with existing evidence, open **More > Propose a change to this milestone**, enter a revised title or scope and select **Send revision for approval**.
 2. Check that milestone confirmation and room completion are blocked while the proposal is pending. Withdraw the proposal as its author.
-3. Propose again; the partner rejects it through **Revision decision > Save revision decision**.
+3. Propose again; the partner chooses **Reject proposal** under **Revision decision** and selects **Save revision decision**. The author's only choice is **Withdraw my proposal**.
 4. Propose once more; the partner accepts it.
 
 **Expected:** Pending revisions are visible to both participants. Only the partner can accept/reject; the author can withdraw. Rejection/withdrawal preserves the current title and scope. Acceptance updates them, clears that milestone's confirmations and preserves evidence.
@@ -402,7 +401,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 1. Flag a dispute on an unfinished milestone.
 2. Inspect the milestone and completion blockers from both accounts.
-3. A selects **Agree to resolve dispute**; verify the dispute remains pending until B does the same.
+3. The partner selects **Agree it is resolved**; verify the dispute stays open (**Waiting for …**) until the flagger selects **Withdraw dispute**. Either can **Send to a moderator** instead.
 4. Have both confirm the milestone again after resolution.
 
 **Expected:** An open dispute prevents confirmation/completion. Both participants must agree to resolve it, unless a moderator applies a permitted remedy. Resolution requires fresh confirmations of the current milestone content.
@@ -411,23 +410,21 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-36 - Review and save a session schedule
 
-**Prerequisite:** Mutually agreed R-MENTOR.
+**Prerequisite:** R-MENTOR with the goal confirmed by M.
 
-1. Open **Schedule**, choose tomorrow's Session date, time `10:00`, Session duration `45` minutes and no repetition.
-2. Select **Review schedule** and inspect date, time, timezone and duration before saving.
-3. Use the review's edit action, change the time, review again and select **Save session schedule**.
-4. Inspect M's room and the **Session scheduled** milestone.
+1. Open **Schedule** and select **Schedule session** with no date, then with a date but no time, then with yesterday's date.
+2. Choose tomorrow, time `10:00` and Duration `45 minutes`, then select **Schedule session**.
+3. Inspect M's room and both stage lines.
 
-**Expected:** Nothing is shared until saved. The reviewed schedule saves once and appears for both participants. Scheduling alone does not confirm both participants' milestones. No external calendar invite or availability check is implied.
+**Expected:** Missing and past times are refused before anything is shared. The session saves once, shows the time zone it was entered in and appears for both participants with **Get calendar file**. Scheduling doesn't mark the session held. The server checks both calendars for conflicts and the mentor's capacity.
 
-### TC-37 - Weekly series and rescheduling
+### TC-37 - Advisory check-ins and rescheduling
 
-1. Open the session planner from **Milestones > Schedule session** or **Reschedule session**.
-2. Choose three weekly occurrences, review all dates and save/update the schedule.
-3. Confirm the session milestone from both accounts, then reschedule the series by one day.
-4. Compare Schedule, Milestones and both Calendars after synchronization.
+1. In an Ongoing Advisory room with the goal confirmed, the founder opens **Schedule** and selects **Propose regular check-in time**; the mentor confirms it.
+2. Compare the check-in dates in Schedule and both Calendars.
+3. As the founder, open **Reschedule or cancel** on the Single Session in R-MENTOR and reschedule it once, then again.
 
-**Expected:** Both entry points use the same planner and saved series. Weekly dates and duration are consistent. Updating the series removes stale schedule entries and clears session-milestone confirmations for renewed review.
+**Expected:** Confirming lists every check-in date (four over eight weeks by default) for both people. The first reschedule is free; before the second, the form warns that it will count as a late cancellation, and the saved change says so. Any change inside the notice window (24 hours by default) is warned the same way.
 
 ### TC-38 - Schedule validation and timezone handling
 
@@ -460,11 +457,10 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 ### TC-41 - Finish a beta exchange and mentorship
 
 1. In R-BETA, resolve disputes/revisions, mutually agree current terms, attach all required evidence and have each participant independently confirm every milestone.
-2. Check **Mark as launched** before and after the final partner confirmation, then select it.
-3. In R-MENTOR, complete Goals defined, Session scheduled, Guidance delivered, Follow-up actions logged and Progress reflected on together, with required guidance evidence and both confirmations.
-4. Select **Complete mentorship**. Inspect both participants' room state and the review action.
+2. Check the **Launching** list before the final confirmation, then make it.
+3. In R-MENTOR, after the session is held (both report attendance), each participant writes a private review from the next-step card.
 
-**Expected:** Completion stays blocked until all current requirements are met. Either participant can complete after the final mutual confirmation. Mentorship says completed; exchanges say launched. Shared progress reflection does not substitute for the private review.
+**Expected:** The Deal Room completes on its own once the last milestone is confirmed by both, opens the review page and offers **Undo completion** for 24 hours, until either review is submitted. A mentorship reaches **Reviewed** once both reviews are in. The private review is never replaced by shared progress.
 
 ### TC-42 - Blind reviews and public trust
 
@@ -477,7 +473,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 ### TC-43 - Co-marketing and repeated collaborations
 
-1. With no active A/B engagement, send and accept a new **Co-Marketing Swap** introduction. Record **R-MARKETING** and compare its room ID with R-BETA.
+1. With no active A/B engagement, send and accept a new **Audience Swap** request. Record **R-MARKETING** and compare its room ID with R-BETA.
 2. Agree terms; complete Audience aligned, Campaign assets ready, Campaign launched, Results shared and Next steps agreed, attaching required launch/results evidence.
 3. Confirm all milestones from both accounts, mark as launched and submit both reviews.
 4. Inspect room history and O's view of public trust.
@@ -488,7 +484,7 @@ Use Pass B for all remaining shared workflow cases. Keep A, B and M signed in in
 
 **Prerequisite:** A separate unfinished room, such as R-REVERSE after basic terms are saved. Do not close the main rooms before their completion cases.
 
-1. Open **Close this collaboration**, enter `QA: priorities changed`, then select **Close collaboration**.
+1. Open **More > Close this collaboration**, choose a reason, enter `QA: priorities changed` and select **Close collaboration**.
 2. Inspect the partner tab, Rooms > Closed, saved terms, chat and evidence.
 3. Try changing the closed room's tasks, terms, milestones or schedule.
 4. Send and accept a new introduction between the same participants.
@@ -534,7 +530,7 @@ Run account closure, blocking, suspension and deletion after the main lifecycle.
 
 **Prerequisite:** A pending introduction from a disposable account and an existing room for the tested account.
 
-1. Open **Settings > Danger zone > Pause discovery** and cancel once.
+1. Open **Settings > Account > Pause or delete account > Pause discovery** and cancel once.
 2. Reopen and confirm. Inspect Matches and pending introductions from the other account.
 3. Open an existing room, then return to Settings and select **Resume discovery**.
 
@@ -544,16 +540,16 @@ Run account closure, blocking, suspension and deletion after the main lifecycle.
 
 **Prerequisite:** A disposable partner with an unfinished room and preferably a pending introduction in another role.
 
-1. Open that collaborator's match profile and complete the block action.
-2. Check both accounts' Matches, introductions, unfinished room status and ability to send chat.
-3. In Settings > Blocked collaborators, select **Unblock** for that person.
+1. In your unfinished room with that collaborator, open **Safety > Block this collaborator** and select **Block and close unfinished rooms**. (A mentor can also block from a request card.)
+2. Check both accounts' Matches, requests, unfinished room status and ability to send chat.
+3. In **Settings > Blocked people**, select **Unblock** for that person.
 
 **Expected:** Blocking hides both accounts from one another, withdraws introductions, closes unfinished collaborations and prevents further chat. Shared history remains. Unblocking does not reopen a closed collaboration or restore old introductions.
 
 ### TC-51 - Revoke other sessions
 
 1. Sign into the same local password account in two independent tabs/profiles.
-2. In the first tab's Danger zone, open **Sign out other sessions** and cancel once.
+2. In the first tab's **Settings > Account**, open **Sign out other sessions** and cancel once.
 3. Retry, test an incorrect Current password, then supply the correct password and confirm the selected other session or all other sessions.
 4. Use the revoked tab again and refresh it.
 
@@ -572,8 +568,8 @@ Run account closure, blocking, suspension and deletion after the main lifecycle.
 
 ### TC-53 - Submit community requests and a room report
 
-1. As an ordinary account, submit Organization or program plus Affiliation evidence through the profile disclosure.
-2. Propose a new community tag of 3-60 characters; try blank/too-short input first.
+1. As an ordinary founder, submit **Who can vouch for you?** and **How can a moderator check it?** on the profile's Verification card.
+2. As a mentor applicant, propose a missing topic in the application's Expertise step; try blank or too-short input first.
 3. In an unfinished room with a dispute, select **Report a concern**, enter a meaningful reason and submit.
 
 **Expected:** Required fields are validated. Requests/reports persist as pending work for configured moderators. Submitting a request does not immediately grant a verified badge or approve shared vocabulary.
@@ -583,7 +579,7 @@ Run account closure, blocking, suspension and deletion after the main lifecycle.
 **Prerequisite:** Admin email was configured before server startup; TC-53 produced pending requests.
 
 1. Sign in as Admin and open Moderation. Inspect the report's room context, evidence and recent messages.
-2. Assign or escalate a report, then resolve one using **Clear disputes; require both partners to reconfirm** and a written reason.
+2. Assign or escalate a report, then resolve one with **Resolution action: Dispute: reopen the milestone; both reconfirm** and a written reason.
 3. Approve or reject a tag and verify or reject an affiliation, recording reasons.
 4. Expand **Decision history** and inspect the affected ordinary accounts.
 
@@ -623,10 +619,10 @@ Run account closure, blocking, suspension and deletion after the main lifecycle.
 
 1. Record saved profile values, room IDs, chat, evidence, tasks, schedules and read/unread state.
 2. Stop and restart the server using the same database filename.
-3. Sign in again with local account credentials and compare the saved records.
+3. Refresh the open tabs, sign in from a new tab with local account credentials, and compare the saved records.
 4. Repeat an authorized evidence download.
 
-**Expected:** Sessions expire on restart and require sign-in. Saved workspace data, uploads and notification read/first-seen state persist. No duplicate history appears solely because the server restarted.
+**Expected:** Sessions are saved with the workspace, so open tabs stay signed in across the restart. Saved workspace data, uploads and notification read/first-seen state persist. No duplicate history appears solely because the server restarted.
 
 ### TC-59 - Desktop, tablet and mobile layouts
 
@@ -669,7 +665,7 @@ Run these as a mentor (R-MENTOR) with a second founder account. Mentor settings 
 ### TC-63 - Pause Mode
 
 1. As a founder, send a request to the mentor. As the mentor, turn on **Pause new requests** with a resume date.
-2. As the founder, open Updates, Introductions and the mentor's match page.
+2. As the founder, open Updates, Requests and the mentor's match page.
 3. As the mentor, turn Pause Mode off. Repeat with a resume date that passes.
 
 **Expected:** The pending request leaves the mentor's inbox and the founder's history records it as returned, with similar mentors to ask and a notification. The mentor stays visible in Discover with "Not taking requests" and no send button. Current mentees and rooms are unaffected. Pause Mode ends by itself on the resume date. A past or same-day resume date is rejected.
@@ -694,7 +690,7 @@ Run these as a mentor (R-MENTOR) with a second founder account. Mentor settings 
 ### TC-66 - Send and withdraw a structured request
 
 1. As a founder, open an available mentor from Matches. Add the problem, what you tried, a specific question, and an optional link.
-2. Try the request assistant, review the recipient and format, then send. Open the request from Introductions.
+2. Try the request assistant, review the recipient and format, then send. Open the request from **Requests > Outgoing**.
 3. As the mentor, open Requests and compare the answers and expiry to the founder's card. As the founder, withdraw the request.
 
 **Expected:** The mentor sees the chosen format, match and request before expiry. Withdrawal removes it from the inbox and immediately frees a founder request slot.
@@ -702,7 +698,7 @@ Run these as a mentor (R-MENTOR) with a second founder account. Mentor settings 
 ### TC-67 - Decline, refer and expire
 
 1. Decline a request with **No slots available**. Send a second request from the same founder, then refer that founder to another available mentor.
-2. As the founder, open the referral from Introductions and confirm the prefilled form. Review it before sending to the suggested mentor.
+2. As the founder, open the referral from Requests and confirm the prefilled form. Review it before sending to the suggested mentor.
 3. Let a separate 1-day request pass its deadline. Compare its request history and available alternatives. Repeat with a pre-release note-only request.
 
 **Expected:** No-slots declines have no cooldown. The suggested mentor sees nothing until a founder sends a new request. Expiries free capacity, and pre-release requests keep their original 14-day expiry.
@@ -792,6 +788,50 @@ Run these as a mentor (R-MENTOR) with a second founder account. Mentor settings 
 
 **Expected:** A valid setting takes effect immediately, survives restart, and records the old value, new value and moderator. Invalid settings are rejected. Each metric matches its numerator and denominator; missing samples stay visible as insufficient data.
 
+## Simulated payments and account data
+
+Payments use the simulated provider (`PAYMENTS_PROVIDER=simulated`, the only one allowed): no real money moves, and checkout ends with **Simulate success**, **Simulate failure** or **Simulate expiry**.
+
+### TC-77 - Price a format and pay for a session
+
+1. As M, open **Settings > Payouts**, choose **Complete simulated payout setup** and set the Single Session price to `1500`. Also try `50`, and try pricing on an account that hasn't accepted the current guidelines.
+2. As a founder, check M's price on the card, the profile and the request form, then request a Single Session. M accepts.
+3. As the founder, select **Pay now**, then **Simulate failure**, **Retry payment** and **Simulate success**. Open the mentor's room before and after.
+
+**Expected:** Prices other than Free or ₱300–₱10,000, and prices before guidelines and payout setup, are refused beside the field. Until payment, paying is the founder's only primary action and the mentor reads "Waiting for the founder's payment". A failure charges nothing and offers **Retry payment**. Success shows "Paid · held by the provider" to both.
+
+### TC-78 - Pay for an accepted upgrade
+
+1. With Single Session priced, a founder in a delivered Quick Ask room opens **Next format**, checks the prices shown and proposes Single Session.
+2. The mentor accepts. Check the mentor's room, Home and Calendar, then open the founder's payment notice from Updates.
+3. As the founder, select **Pay now** in the upgrade card, then **Simulate success**. Repeat with another upgrade and **Simulate expiry**.
+4. In another delivered Quick Ask room, propose the upgrade as the mentor and accept it as the founder. Select **Simulate success** and check the format in both rooms.
+
+**Expected**
+
+- Each option in **Next format** shows its price. The mentor's room gives the payment amount and deadline. The payment panel stays on the founder's side.
+- Updates opens the room with **Pay now** in the upgrade card. If the founder accepts the mentor's proposal, checkout opens on acceptance.
+- Success switches both rooms to Single Session. Expiry keeps the current format and allows another proposal.
+
+### TC-79 - Private calendar feed
+
+1. In **Calendar > Calendar subscription**, select **Create calendar link** and open the link.
+2. Select **Reset link**, then open the old and the new link.
+
+**Expected:** The link returns an .ics file of the person's sessions with times in UTC and no request text. After **Reset link**, the old link returns 404 and the new one works.
+
+### TC-80 - Download account data
+
+1. As any password account, open **Settings > Account** and select **Download my data**.
+
+**Expected:** The button shows progress, then `synergy-account.json` downloads with your profiles, rooms, messages, reviews, uploads list and preferences. It contains no password hash and no other person's email address.
+
+### TC-81 - Requests tabs
+
+1. As a founder and as a mentor, open **Requests** and compare **Incoming**, **Outgoing** and **History** with their counts. Search by name and use the time and person filters.
+
+**Expected:** Counts match the cards. Withdrawn, declined, returned, expired and accepted requests appear in History with their status; nothing pending is listed there.
+
 ## 12. Optional engineering checks
 
 Manual UI checks do not fully establish API authorization, stale-version enforcement, storage transactions or backup integrity. The repository's automated tests cover additional cases in these areas. Run the checks below when doing a release/regression pass; do not mark manual cases passed solely because automation passed.
@@ -805,11 +845,13 @@ npm.cmd run test:e2e
 npm.cmd run build
 ```
 
-The browser suite uses isolated generated databases on ports 5181–5186, with dedicated verification and mentor approval servers. It includes local-account browser projects and a separate prototype project. Existing tests in [app.spec.js](../../tests/app.spec.js), [prototype.spec.js](../../tests/prototype.spec.js), [features.spec.js](../../tests/features.spec.js), [mentorship.spec.js](../../tests/mentorship.spec.js) and [mentor-capacity.spec.js](../../tests/mentor-capacity.spec.js) provide executable workflow references. Backend coverage includes [reliability.test.js](../../tests/reliability.test.js), [features.test.js](../../tests/features.test.js) and [integrations.test.js](../../tests/integrations.test.js).
+The browser suite uses isolated generated databases on ports 5181–5187, with dedicated verification, mentor approval and payment servers; the payment server runs on a test clock. It includes local-account browser projects and a separate prototype project. Existing tests in [app.spec.js](../../tests/app.spec.js), [prototype.spec.js](../../tests/prototype.spec.js), [features.spec.js](../../tests/features.spec.js), [mentorship.spec.js](../../tests/mentorship.spec.js) and [mentor-capacity.spec.js](../../tests/mentor-capacity.spec.js) provide executable workflow references. Backend coverage includes [reliability.test.js](../../tests/reliability.test.js), [features.test.js](../../tests/features.test.js) and [integrations.test.js](../../tests/integrations.test.js).
 
 For an operator rehearsal, follow [Deployment, storage and recovery](../operations/DEPLOYMENT.md) using disposable database/upload copies. Verify backup creation, integrity checks and restore in a separate workspace before comparing saved records and downloads. Do not restore over the main test run or a real workspace.
 
-Email delivery, email verification/recovery/change, email digests, AI profile drafting, external calendar synchronization and automatic scheduling-conflict checking are outside this prototype. Their absence is expected.
+Some steps need time to pass: the founder follow-up opens 14 days after a session, requests expire, advisory cycles end, the no-show limit lasts 90 days, Pause Mode ends on its resume date and payment windows close after 48 hours. `npm run dev` has no clock control (only the browser test servers read `SYNERGY_TEST_CLOCK_FILE`), so record those steps as Not run; the unit tests and [mentor-payments.spec.js](../../tests/mentor-payments.spec.js) cover them.
+
+Email uses a stub by default; Brevo delivery needs staging credentials (TC-75). Google sync needs `GOOGLE_CLIENT_ID` and is off by default. AI profile drafting is outside this prototype. The server does check scheduling conflicts and mentor capacity.
 
 ## 13. Finish the run
 

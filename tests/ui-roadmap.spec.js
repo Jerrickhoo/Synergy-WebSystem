@@ -582,6 +582,7 @@ test("Updates actions keep read state, chronology and header counts synchronized
     .locator(".updates-page .update-row")
     .filter({ hasText: item.text })
     .first();
+  await expect(row).toBeVisible();
   const order = await page
     .locator(".updates-page .update-title")
     .allTextContents();
@@ -673,7 +674,9 @@ for (const role of ["founder", "mentor"])
     page,
     request,
   }, testInfo) => {
-    test.setTimeout(120000);
+    // Axe scans both themes, every route and four room tabs. The populated
+    // project can take over two minutes in Firefox on a full run.
+    test.setTimeout(180000);
     const user = await account(request, role, `Layout${role}`);
     const peer = await account(
       request,

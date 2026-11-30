@@ -121,7 +121,9 @@ export function mentorNextStep(state, model, now = Date.now()) {
       },
     };
   }
-  if (soonest) return requestStep(soonest);
+  // With nothing urgent, the step names the request shown first on Home, in
+  // the same ranked order, not a different one (D15, QA run Nov 30).
+  if (soonest) return requestStep((state.mentorRequests || [])[0] || soonest);
   const session = upcomingSessions(state, new Date(now)).find(({ room }) =>
     rooms.includes(room),
   );

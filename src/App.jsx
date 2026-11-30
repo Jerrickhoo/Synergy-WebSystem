@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { CheckoutPanel } from "./components/Payments.jsx";
 import { useApp } from "./state/AppContext.jsx";
 import { signedOutPages } from "./state/routes.js";
@@ -9,23 +9,10 @@ import AuthHeader from "./components/AuthHeader.jsx";
 import MobileMenu from "./components/MobileMenu.jsx";
 import PageHeader from "./components/PageHeader.jsx";
 import HomePage from "./pages/HomePage.jsx";
-import DiscoverPage from "./pages/DiscoverPage.jsx";
-import RoomsPage from "./pages/RoomsPage.jsx";
-import RoomDetailPage from "./pages/RoomDetailPage.jsx";
-import ImpactPage from "./pages/ImpactPage.jsx";
-import MenteesPage from "./pages/MenteesPage.jsx";
-import WaitingPage from "./pages/WaitingPage.jsx";
-import MatchDetailPage from "./pages/MatchDetailPage.jsx";
-import ReviewPage from "./pages/ReviewPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import WaitingPage from "./pages/WaitingPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
-import OnboardingPage from "./pages/OnboardingPage.jsx";
-import SettingsPage from "./pages/SettingsPage.jsx";
 import Toast from "./components/Toast.jsx";
-import NotificationsPage from "./pages/NotificationsPage.jsx";
-import ModerationPage from "./pages/ModerationPage.jsx";
-import CalendarPage from "./pages/CalendarPage.jsx";
-import ActivityPage from "./pages/ActivityPage.jsx";
 import Icon from "./components/Icon.jsx";
 import MentorshipWarning from "./components/MentorshipWarning.jsx";
 import SignOutDialog from "./components/SignOutDialog.jsx";
@@ -38,6 +25,61 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
 import VerifyEmailPage from "./pages/VerifyEmailPage.jsx";
 import { awaitingVerification as isAwaitingVerification } from "./state/verification.js";
+
+// Keep the first screen and the profile's verification jump available
+// immediately. Other workspace pages can load on demand.
+const DiscoverPage = lazy(() => import("./pages/DiscoverPage.jsx"));
+const RoomsPage = lazy(() => import("./pages/RoomsPage.jsx"));
+const RoomDetailPage = lazy(() => import("./pages/RoomDetailPage.jsx"));
+const ImpactPage = lazy(() => import("./pages/ImpactPage.jsx"));
+const MenteesPage = lazy(() => import("./pages/MenteesPage.jsx"));
+const MatchDetailPage = lazy(() => import("./pages/MatchDetailPage.jsx"));
+const ReviewPage = lazy(() => import("./pages/ReviewPage.jsx"));
+const OnboardingPage = lazy(() => import("./pages/OnboardingPage.jsx"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage.jsx"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage.jsx"));
+const ModerationPage = lazy(() => import("./pages/ModerationPage.jsx"));
+const CalendarPage = lazy(() => import("./pages/CalendarPage.jsx"));
+const ActivityPage = lazy(() => import("./pages/ActivityPage.jsx"));
+
+function FocusLoadedPage({ mainRef, focusOrigin }) {
+  useLayoutEffect(() => {
+    const origin = focusOrigin.current;
+    focusOrigin.current = null;
+    if (!origin) return;
+    const content = mainRef.current?.querySelector("#content");
+    const active = document.activeElement;
+    // Someone may have moved on to a different control during the load.
+    if (active !== origin && (origin.isConnected || active !== document.body))
+      return;
+    content?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [mainRef, focusOrigin]);
+  return null;
+}
+
+function PageSkeleton({ focusOrigin }) {
+  useLayoutEffect(() => {
+    focusOrigin.current = document.activeElement;
+  }, [focusOrigin]);
+  return (
+    <div className="page page-skeleton" role="status" aria-label="Loading page">
+      <span className="skeleton page-skeleton-title" />
+      <span className="skeleton page-skeleton-line" />
+      <span className="skeleton page-skeleton-card" />
+      <span className="skeleton page-skeleton-card" />
+    </div>
+  );
+}
+
+function WorkspacePage({ Page, mainRef }) {
+  const focusOrigin = useRef(null);
+  return (
+    <Suspense fallback={<PageSkeleton focusOrigin={focusOrigin} />}>
+      <Page />
+      <FocusLoadedPage mainRef={mainRef} focusOrigin={focusOrigin} />
+    </Suspense>
+  );
+}
 
 const pages = {
   activity: ActivityPage,
@@ -260,7 +302,7 @@ export default function App() {
                 ) : unavailableRoom ? (
                   <Unavailable room />
                 ) : Page ? (
-                  <Page />
+                  <WorkspacePage Page={Page} mainRef={mainRef} />
                 ) : (
                   <Unavailable />
                 )}

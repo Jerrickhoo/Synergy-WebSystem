@@ -350,7 +350,15 @@ export default function SelectField({
         onInvalid={(event) => {
           event.preventDefault();
           setInvalid(true);
-          trigger.current.focus();
+          // Every invalid field fires this in turn. Only the form's first
+          // invalid field takes focus, or the last select would (D18).
+          const form = event.target.form;
+          const first =
+            form &&
+            [...form.elements].find(
+              (element) => element.willValidate && !element.validity.valid,
+            );
+          if (!form || first === event.target) trigger.current.focus();
         }}
       >
         {!children &&

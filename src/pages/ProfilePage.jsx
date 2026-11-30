@@ -468,7 +468,8 @@ function ProfileContent() {
                   </span>
                 </p>
               )}
-              <p className="own-identity-subtitle">
+              {/* A <div>, not a <p>: the photo inside is a <div> (D13). */}
+              <div className="own-identity-subtitle">
                 {startupName && (
                   <Avatar
                     image={profile.personImage}
@@ -494,7 +495,7 @@ function ProfileContent() {
                     {part}
                   </span>
                 ))}
-              </p>
+              </div>
               {founder ? (
                 startupFacts.length > 0 ? (
                   <p className="identity-facts">

@@ -427,6 +427,9 @@ test("keyboard users reach the handle, the rail links and Sign out with visible 
   expect(await outline(matches)).not.toBe("none");
   await page.keyboard.press("Enter");
   await expect(matches).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("heading", { name: "Matches", exact: true }),
+  ).toBeFocused();
 
   const signOut = sidebar(page).getByRole("button", { name: "Sign out" });
   await focusTo(signOut);

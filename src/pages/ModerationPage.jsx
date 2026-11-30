@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { PaymentModeration } from "../components/Payments.jsx";
-import { resolvedOutcomes } from "../data/mentor-room.js";
+import {
+  attendanceReportText,
+  resolvedOutcomeLabels,
+  resolvedOutcomes,
+} from "../data/mentor-room.js";
 import { mentorFormat } from "../data/mentor-formats.js";
 import { conflictRelations } from "../data/mentor-rules.js";
 import { mentorVerificationLabels } from "../data/mentor-onboarding.js";
@@ -251,10 +255,14 @@ export default function ModerationPage() {
       <SampleAccounts />
       <details className="card panel section-gap">
         <summary>Decision history ({audit.length} latest)</summary>
+        {/* Local date and time, not the stored ISO string (D14). */}
         {audit.map((item) => (
           <p key={item.id}>
-            {item.timestamp} · {item.moderator} · {item.kind}: {item.decision} ·{" "}
-            {item.note}
+            <time className="tabular" dateTime={item.timestamp}>
+              {formatDateTime(item.timestamp)}
+            </time>{" "}
+            · {item.moderator} · {item.kind.replace(/-/g, " ")}: {item.decision}
+            {item.note ? ` · ${item.note}` : ""}
           </p>
         ))}
       </details>
@@ -276,8 +284,9 @@ function SessionDisputeDecision({ dispute }) {
       </h3>
       <p>{formatDateTime(dispute.startsAt)}</p>
       <p>
-        Mentor reported {dispute.attendance.mentor || "nothing"} · Founder
-        reported {dispute.attendance.founder || "nothing"}
+        Mentor says {attendanceReportText(dispute.attendance.mentor, "mentor")}{" "}
+        · Founder says{" "}
+        {attendanceReportText(dispute.attendance.founder, "founder")}
       </p>
       <form
         className="mentor-request-form"
@@ -297,17 +306,18 @@ function SessionDisputeDecision({ dispute }) {
           )
         }
       >
-        <label>
-          Session outcome
-          <SelectField
-            value={outcome}
-            onChange={(event) => setOutcome(event.target.value)}
-          >
-            {resolvedOutcomes.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </SelectField>
-        </label>
+        <SelectField
+          id={`session-outcome-${dispute.roomId}-${dispute.index}`}
+          label="Session outcome"
+          value={outcome}
+          onChange={(event) => setOutcome(event.target.value)}
+        >
+          {resolvedOutcomes.map((value) => (
+            <option key={value} value={value}>
+              {resolvedOutcomeLabels[value]}
+            </option>
+          ))}
+        </SelectField>
         <button className="btn" disabled={state.busy}>
           Resolve session dispute
         </button>

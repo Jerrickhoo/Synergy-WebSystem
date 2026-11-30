@@ -10,11 +10,17 @@ import {
 import { mentorRequestValues } from "./mentor-request-fixtures.js";
 test.use({ baseURL: "http://127.0.0.1:5187" });
 test("paid session checkout, held attendance, no-show refund and moderator split", async ({
-  browser,
+  context,
   request,
 }) => {
   let page;
   test.setTimeout(90000);
+  const openAs = async (account, path) => {
+    // Retire the previous account's tab and update stream before opening a new one.
+    await page?.close();
+    page = await context.newPage();
+    await open(page, account, path);
+  };
   const clock = (value) =>
     writeFileSync(".data/mentor-payment-browser-clock.txt", value);
   clock("2031-03-02T02:00:00Z");
@@ -48,8 +54,7 @@ test("paid session checkout, held attendance, no-show refund and moderator split
         id: founder.state.accountId + ":founder",
       })
     ).state.activeRoomId;
-    page = await (await browser.newContext()).newPage();
-    await open(page, founder, "rooms/" + id);
+    await openAs(founder, "rooms/" + id);
     await page.getByRole("button", { name: "Pay now", exact: true }).click();
     await expect(
       page.getByText("Simulated payment. No money moves."),
@@ -141,8 +146,7 @@ test("paid session checkout, held attendance, no-show refund and moderator split
     });
   expect(response.ok()).toBeTruthy();
   const admin = { ...(await response.json()), role: "founder" };
-  page = await (await browser.newContext()).newPage();
-  await open(page, admin, "moderation");
+  await openAs(admin, "moderation");
   await page.getByLabel("Release in centavos").fill("75000");
   await page.getByLabel("Refund in centavos").fill("75000");
   await page
@@ -303,4 +307,124 @@ test("an expired checkout closes the founder's room with a way to ask again", as
       name: "Checkout expired. This request is closed.",
     }),
   ).toBeVisible();
+});
+
+// D1 (QA run, Nov 30): when the mentor accepted a founder's priced upgrade,
+// checkout opened on the mentor's pages and the founder had no way to pay.
+test("a founder pays for an upgrade the mentor accepted, from the upgrade card", async ({
+  page,
+  request,
+}) => {
+  const mentor = await user(
+    request,
+    "UpgradeMentor",
+    {
+      bio: "Coaching product teams",
+      offer: "Product strategy",
+      expertise: "Product strategy",
+      startups: "Education startups",
+    },
+    "mentor",
+  );
+  // A free Quick Ask that can upgrade to a priced Single Session.
+  await command(request, mentor, {
+    form: "mentor-capacity",
+    values: {
+      maxMentees: "5",
+      monthlyHours: "10",
+      maxOpenAsync: "3",
+      responseDays: "3",
+      timeZone: "Asia/Manila",
+      "format-quick-ask": "on",
+      "format-single-session": "on",
+    },
+  });
+  await command(request, mentor, { action: "start-payout-setup" });
+  await command(request, mentor, {
+    action: "set-format-price",
+    values: { format: "single-session", price: 150000 },
+  });
+  const founder = await user(request, "UpgradeFounder");
+  await command(request, founder, {
+    action: "send-request",
+    id: mentor.state.accountId + ":mentor",
+    values: { ...mentorRequestValues, format: "quick-ask" },
+  });
+  const id = (
+    await command(request, mentor, {
+      action: "accept-request",
+      id: founder.state.accountId + ":founder",
+    })
+  ).state.activeRoomId;
+  await command(request, mentor, {
+    action: "deliver-answer",
+    activeRoomId: id,
+    values: { answer: "Test the shorter signup with ten students first." },
+  });
+  await command(request, founder, {
+    action: "rate-answer",
+    activeRoomId: id,
+    values: { rating: "helpful" },
+  });
+  await open(page, founder, "rooms/" + id);
+  // The founder sees the price before proposing.
+  const next = page.getByRole("combobox", { name: "Next format" });
+  await next.click();
+  await expect(
+    page.getByRole("option", { name: "Single Session · ₱1,500.00" }),
+  ).toBeVisible();
+  await page
+    .getByRole("option", { name: "Single Session · ₱1,500.00" })
+    .click();
+  await page.getByRole("button", { name: "Propose upgrade" }).click();
+  await expect(
+    page.getByText("Waiting for your partner to reply."),
+  ).toBeVisible();
+  await command(request, mentor, {
+    action: "accept-upgrade",
+    activeRoomId: id,
+  });
+  // The mentor waits in the room; no checkout follows them to other pages.
+  const mentorPage = await (
+    await page.context().browser().newContext()
+  ).newPage();
+  await open(mentorPage, mentor, "rooms/" + id);
+  await expect(
+    mentorPage.getByText(
+      /^You accepted the upgrade to Single Session\. Waiting for the founder to pay ₱1,500\.00/,
+    ),
+  ).toBeVisible();
+  await expect(
+    mentorPage.getByRole("button", { name: "Accept upgrade" }),
+  ).toHaveCount(0);
+  await mentorPage.goto("/#/");
+  await expect(mentorPage.locator(".page h1").first()).toBeVisible();
+  await expect(
+    mentorPage.getByRole("heading", { name: "Mentorship payment" }),
+  ).toHaveCount(0);
+  await mentorPage.context().close();
+  // The founder pays from the upgrade card, and the format switches.
+  await page.reload();
+  await expect(
+    page.getByText(
+      /accepted the upgrade to Single Session\. Pay ₱1,500\.00 by .+ to switch/,
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Pay now", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Simulate failure", exact: true })
+    .click();
+  await expect(page.getByText(/Nothing was charged/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Retry payment", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Simulate success", exact: true })
+    .click();
+  await expect(page.getByText(/^Single Session with /)).toBeVisible();
+  expect((await getState(request, founder)).rooms[id].payment).toMatchObject({
+    status: "held",
+    upgrade: false,
+    amount: 150000,
+  });
 });

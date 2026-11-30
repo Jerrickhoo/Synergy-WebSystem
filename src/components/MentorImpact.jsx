@@ -148,9 +148,16 @@ export default function MentorImpact({
       <dl className="impact-stats">
         <Metric
           label="Sessions held"
-          data={count(trust.sessions?.value)}
+          data={count(trust.heldSessions ?? trust.sessions?.value)}
           min={0}
         />
+        {trust.deliveries > 0 && (
+          <Metric
+            label="Answers and reviews delivered"
+            data={count(trust.deliveries)}
+            min={0}
+          />
+        )}
         <Metric
           label="Founders helped"
           data={count(trust.founders?.value)}

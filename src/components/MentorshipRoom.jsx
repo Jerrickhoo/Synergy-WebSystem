@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { CheckoutPanel } from "./Payments.jsx";
 import LinkedText from "./LinkedText.jsx";
-import { priceLabel } from "../data/pricing.js";
+import { moneyLabel, priceLabel } from "../data/pricing.js";
 import { useApp } from "../state/AppContext.jsx";
 import { CalendarFeed } from "./OfficeHours.jsx";
 import PageHeader from "./PageHeader.jsx";
@@ -31,7 +31,8 @@ import {
 } from "../data/mentor-room.js";
 import { scheduleInstant, scheduleLabel } from "../data/selectors.js";
 import { roomStep } from "../data/room-progress.js";
-import { formatDate, timeZoneLabel } from "../data/dates.js";
+import { scoreLabel } from "../data/profile-presentation.js";
+import { formatDate, formatDateTime, timeZoneLabel } from "../data/dates.js";
 import SelectField from "./SelectField.jsx";
 import FilePicker from "./FilePicker.jsx";
 import StepDots from "./StepDots.jsx";
@@ -142,11 +143,11 @@ function RoomForm({
   );
 }
 
-function RoomAction({ action, children, values, disabled }) {
+function RoomAction({ action, children, values, disabled, primary = false }) {
   const { state, onAction } = useApp();
   return (
     <button
-      className="btn"
+      className={primary ? "btn primary" : "btn"}
       disabled={state.busy || disabled}
       onClick={(event) => onAction({ action, values }, event)}
     >
@@ -593,14 +594,18 @@ function AdvisoryCycle({ room, partner }) {
             }
           />
         )}
+      {/* A cycle rating averages several questions: one decimal, like the
+          review pages. */}
       {mine && (
-        <p>
-          Your private rating {mine.rating}/5 · {mine.note}
+        <p className="tabular">
+          Your private rating {scoreLabel(mine.rating)}/5 ·{" "}
+          {mine.note || "No written feedback."}
         </p>
       )}
       {theirs && (
-        <p>
-          Partner's rating {theirs.rating}/5 · {theirs.note}
+        <p className="tabular">
+          Partner's rating {scoreLabel(theirs.rating)}/5 ·{" "}
+          {theirs.note || "No written feedback."}
           {theirs.simulated && " (simulated)"}
         </p>
       )}
@@ -661,16 +666,63 @@ function Upgrade({ room, partner }) {
     proposal &&
     (state.profiles.mentor.formats?.find((item) => item.id === proposal.format)
       ?.price || 0) > 0;
+  // An accepted paid upgrade takes effect after the founder pays.
+  const upgradePayment =
+    proposal && room.payment?.upgrade && room.payment.status === "due"
+      ? room.payment
+      : null;
+  // The founder reads the mentor's prices; the mentor reads their own.
+  const formatPrice = (id) =>
+    (room.role === "mentor"
+      ? state.profiles.mentor.formats
+      : partner?.formats
+    )?.find((item) => item.id === id)?.price || 0;
   if (
     !format.upgradeTo.length ||
     (!room.mentorship.deliveredAt && !room.milestones.held?.me) ||
     room.status === "cancelled"
   )
     return null;
+  const acceptedBy =
+    proposal?.proposedBy === room.role
+      ? partner?.name ||
+        (room.role === "founder" ? "Your mentor" : "The founder")
+      : "You";
+  const checkoutOpen =
+    upgradePayment &&
+    state.paymentCheckoutData?.providerRef === upgradePayment.providerRef;
   return (
     <section className="card panel">
       <h2>Continue mentoring</h2>
-      {proposal ? (
+      {upgradePayment ? (
+        room.role === "founder" ? (
+          <>
+            <p>
+              {acceptedBy} accepted the upgrade to {proposalLabel}. Pay{" "}
+              {moneyLabel(upgradePayment.amount)} by{" "}
+              {formatDateTime(upgradePayment.dueBy)} to switch. Until then, your
+              current format continues.
+            </p>
+            {(!checkoutOpen || upgradePayment.failedAt) && (
+              <div className="mentor-request-controls">
+                <RoomAction
+                  action="pay"
+                  values={{ providerRef: upgradePayment.providerRef }}
+                  primary
+                >
+                  {upgradePayment.failedAt ? "Retry payment" : "Pay now"}
+                </RoomAction>
+              </div>
+            )}
+          </>
+        ) : (
+          <p>
+            {acceptedBy} accepted the upgrade to {proposalLabel}. Waiting for
+            the founder to pay {moneyLabel(upgradePayment.amount)} by{" "}
+            {formatDateTime(upgradePayment.dueBy)}.
+          </p>
+        )
+      ) : proposal ? (
         <>
           <p>
             Upgrade to {mentorFormat(proposal.format)?.label}. Expires{" "}
@@ -716,7 +768,7 @@ function Upgrade({ room, partner }) {
               <SelectField id="upgrade-format" name="format">
                 {format.upgradeTo.map((id) => (
                   <option key={id} value={id}>
-                    {mentorFormat(id).label}
+                    {mentorFormat(id).label} · {priceLabel(formatPrice(id))}
                   </option>
                 ))}
               </SelectField>
@@ -734,6 +786,17 @@ function Schedule({ room, closed, partner }) {
   const format = roomFormat(room);
   const goal = room.milestones[goalMilestone(room)]?.me;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // D8 (QA run, Nov 30): say before a change that it will count as a late
+  // cancellation, with the server's rule: inside the notice window, or past
+  // this person's free reschedules.
+  const freeReschedules = state.mentorConfig?.freeReschedulesPerSide ?? 1;
+  const noticeHours = state.mentorConfig?.lateNoticeHours ?? 24;
+  const lateChange = (session) =>
+    scheduleInstant(session).getTime() - Date.now() < noticeHours * 3600000
+      ? "notice"
+      : (session.reschedules?.[room.role] || 0) + 1 > freeReschedules
+        ? "free"
+        : null;
   const dateTime = (prefix) => (
     <>
       <RoomField
@@ -890,6 +953,18 @@ function Schedule({ room, closed, partner }) {
                 <summary>
                   {retry ? "Reschedule check-in" : "Reschedule or cancel"}
                 </summary>
+                {!retry && lateChange(session) && (
+                  // Said before the change, with the server's own rule
+                  // (mentorship-rooms.js, reschedule-session and cancel).
+                  <p className="warning-note">
+                    {lateChange(session) === "notice"
+                      ? `This session starts within ${noticeHours} hours, so rescheduling or cancelling it now counts as a late cancellation.`
+                      : freeReschedules === 0
+                        ? "Rescheduling counts as a late cancellation. Cancelling more than " +
+                          `${noticeHours} hours ahead doesn't.`
+                        : `You've used your free ${freeReschedules === 1 ? "reschedule" : `${freeReschedules} reschedules`} for this session, so rescheduling again counts as a late cancellation.`}
+                  </p>
+                )}
                 <RoomForm
                   command={{ action: "reschedule-session", values }}
                   label="Reschedule session"
@@ -917,16 +992,15 @@ function Schedule({ room, closed, partner }) {
                 command={{ action: "report-attendance", values }}
                 label="Report attendance"
                 fields={
-                  <label>
-                    What happened?
-                    <SelectField name="status">
-                      {Object.entries(reports).map(([status, label]) => (
-                        <option key={status} value={status}>
-                          {label}
-                        </option>
-                      ))}
-                    </SelectField>
-                  </label>
+                  // `label` links a real <label> to the custom select, so
+                  // the combobox has an accessible name.
+                  <SelectField name="status" label="What happened?">
+                    {Object.entries(reports).map(([status, label]) => (
+                      <option key={status} value={status}>
+                        {label}
+                      </option>
+                    ))}
+                  </SelectField>
                 }
               />
             )}
@@ -1071,6 +1145,10 @@ export default function MentorshipRoom({ room }) {
     format.id !== "ongoing-advisory" &&
     Boolean(room.milestones.held?.me);
   const next = mentorshipNextAction(room);
+  const roomPrice =
+    room.payment && !room.payment.upgrade
+      ? room.payment.amount
+      : room.terms.draft.price || 0;
   // Prototype only: a fictional partner never answers chat or action items.
   const fictionalNote = partner?.prototypePartner ? (
     <PrototypeShortcut
@@ -1241,8 +1319,28 @@ export default function MentorshipRoom({ room }) {
             <strong>{next.text}</strong>
           </div>
           <div className="now-actions">
+            {/* Prototype only: while a fictional partner's turn waits, the
+                shortcut that takes it is on the step's tab (D16). */}
+            {!next.mine &&
+              !next.done &&
+              partner?.prototypePartner &&
+              next.tab &&
+              next.tab !== tab && (
+                <button className="btn" onClick={() => goToStep(next)}>
+                  Go to {next.tab === "schedule" ? "schedule" : "overview"}
+                </button>
+              )}
             {/* One button takes the viewer to their step. */}
+            {next.mine && next.page && (
+              <button
+                className="btn primary"
+                onClick={() => onAction({ page: next.page })}
+              >
+                {next.action}
+              </button>
+            )}
             {next.mine &&
+              !next.page &&
               !next.done &&
               !next.pay &&
               !next.review &&
@@ -1334,15 +1432,13 @@ export default function MentorshipRoom({ room }) {
                   </p>
                 </div>
               )}
-              {/* (Nov 22, round 2) Free mentoring shows no price label. */}
-              {(room.payment?.amount || room.terms.draft.price || 0) > 0 && (
-                <p>
-                  {priceLabel(room.payment?.amount || room.terms.draft.price)}
-                </p>
-              )}
-              {!state.paymentCheckoutData && room.status !== "cancelled" && (
-                <CheckoutPanel room={room} />
-              )}
+              {/* (Nov 22, round 2) Free mentoring shows no price label. An
+                  unpaid upgrade isn't this format's price: the upgrade card
+                  shows it and takes the payment. */}
+              {roomPrice > 0 && <p>{priceLabel(roomPrice)}</p>}
+              {!state.paymentCheckoutData &&
+                room.status !== "cancelled" &&
+                !room.payment?.upgrade && <CheckoutPanel room={room} />}
               {/* The founder reads their own request in the second person.
                   A confirmed goal that repeats the question shows once. */}
               {[

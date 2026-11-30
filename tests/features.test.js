@@ -890,3 +890,65 @@ test("backups capture the database and immutable uploads and detect corruption",
   writeFileSync(join(target, "uploads", id), "modified");
   assert.throws(() => verifyBackup(target), /verification failed/);
 });
+
+// D3 (QA run, Nov 30): stages chosen in the mentor application never counted,
+// so an Idea-stage founder scored 0% Stage/Size Fit with an Idea mentor.
+test("a mentor's application stages count toward Stage/Size Fit, by whole stage name", () => {
+  const founder = {
+    bio: "Student tools",
+    offer: "Technical development",
+    need: "Product feedback",
+    industry: "EdTech",
+    stage: "idea",
+    teamSize: "3",
+  };
+  const mentor = {
+    bio: "Advising early teams",
+    offer: "Product feedback",
+    expertise: "Product feedback",
+    startups: "EdTech",
+    stages: ["Idea"],
+    industries: ["EdTech"],
+  };
+  const fit = (stages, stage = "idea") =>
+    scoreProfile({ ...founder, stage }, { ...mentor, stages }, true)
+      .factorScores[3];
+  assert.equal(fit(["Idea"]), 100);
+  assert.equal(fit(["Idea stage"]), 100);
+  assert.equal(fit(["Pre-seed"], "pre-seed"), 100);
+  // "Seed" must not match "Pre-seed", and other stages earn nothing.
+  assert.equal(fit(["Pre-seed"], "seed"), 0);
+  assert.equal(fit(["Growth"]), 0);
+  assert.equal(fit([]), 0);
+  // A matching stage raises the overall score.
+  assert.ok(
+    scoreProfile(founder, mentor, true).score >
+      scoreProfile(founder, { ...mentor, stages: ["Growth"] }, true).score,
+  );
+});
+
+// D4 (QA run, Nov 30): the founder who confirmed a milestone first was told
+// "Your confirmation is needed" when their partner confirmed second.
+test("the partner who confirmed first hears the milestone is confirmed by both, not that they're needed", (t) => {
+  const { workspace, a, b, act, pair, agree } = fixture(t);
+  const id = pair();
+  agree(id);
+  const latest = (u, text) =>
+    workspace
+      .get(u.token)
+      .state.activity.find((item) => item.text.includes(text));
+  const milestone = Object.entries(
+    workspace.get(a.token).state.rooms[id].milestones,
+  ).find(([, item]) => !item.evidence && !(item.me && item.partner));
+  const [key, { title }] = milestone;
+  act(a, { action: "confirm-milestone", activeRoomId: id, id: key });
+  // B is asked to confirm: it needs them.
+  const asked = latest(b, `confirmed “${title}”`);
+  assert.match(asked.text, /Your confirmation is needed/);
+  assert.equal(asked.kind, "confirmation");
+  act(b, { action: "confirm-milestone", activeRoomId: id, id: key });
+  // A already confirmed, so A only hears it's done.
+  const done = latest(a, `confirmed “${title}”`);
+  assert.match(done.text, /It's now confirmed by both of you\./);
+  assert.notEqual(done.kind, "confirmation");
+});

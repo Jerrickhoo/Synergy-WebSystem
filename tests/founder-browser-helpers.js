@@ -75,7 +75,10 @@ export async function open(page, u, path = "") {
     u.token,
   );
   await page.goto(`/#/${path}`);
-  await expect(page.locator(".page h1").first()).toBeVisible();
+  // A cold route loads its own modules after restoring the session.
+  await expect(page.locator(".page h1").first()).toBeVisible({
+    timeout: 12000,
+  });
 }
 export async function pair(request) {
   const a = await user(request, "FounderAudit"),

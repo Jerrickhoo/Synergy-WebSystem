@@ -92,6 +92,10 @@ test("impact aggregates held and async work, released ratings, response median a
     now,
   });
   assert.deepEqual(trust.sessions, { value: 3, count: 3 });
+  // D20 (QA run, Nov 30): one held session plus a Quick Ask and a Doc Review
+  // read as 1 session and 2 deliveries, not "3 sessions held".
+  assert.equal(trust.heldSessions, 1);
+  assert.equal(trust.deliveries, 2);
   assert.deepEqual(trust.founders, { value: 3, count: 3 });
   assert.equal(trust.minutes, 120);
   assert.equal(trust.averageRating.value, 4.5);
@@ -104,6 +108,8 @@ test("impact aggregates held and async work, released ratings, response median a
   assert.deepEqual(trust.highlights, ["Revenue increased"]);
   assert.deepEqual(badgesFor(trust), ["Verified Mentor"]);
   const published = publicMentorshipTrust(trust);
+  assert.equal(published.heldSessions, 1);
+  assert.equal(published.deliveries, 2);
   assert.equal(published.averageRating.value, null);
   assert.equal(published.responseRate.value, 0.75);
   assert.equal(published.noShowRate, undefined);

@@ -229,7 +229,11 @@ export function mentorshipTrust(
       asyncWork
         .filter((item) => item.paid)
         .reduce((sum, item) => sum + item.minutes, 0),
+    // All completed work, which the badges count. Shown split, so a Quick
+    // Ask answer or Doc Review isn't called a session (D20, QA run Nov 30).
     sessions: stat(completed.length, completed.length),
+    heldSessions: held.length,
+    deliveries: asyncWork.length,
     engagements: engagements.size,
     founders: stat(founders.size, founders.size),
     averageRating: stat(
@@ -323,6 +327,8 @@ export function publicMentorshipTrust(trust, config = mentorConfig) {
   return {
     ...Object.fromEntries(keys.map((key) => [key, expose(trust[key])])),
     sessions: trust.sessions,
+    heldSessions: trust.heldSessions,
+    deliveries: trust.deliveries,
     founders: trust.founders,
     minutes: trust.minutes,
     badges: trust.badges,

@@ -51,9 +51,14 @@ export default function RoomsPage() {
   const partnerOf = (room) =>
     allPeople().find((person) => person.id === room.partnerId);
   // Active: still being worked on, including a finished one waiting for
-  // reviews. Closed: reviewed or closed early.
+  // reviews. Completed: finished and reviewed. Closed: ended early. (D11, QA
+  // run Nov 30: a reviewed room is a success, not a closed one.)
   const group = (room) =>
-    ["reviewed", "cancelled"].includes(room.status) ? "closed" : "active";
+    room.status === "reviewed"
+      ? "completed"
+      : room.status === "cancelled"
+        ? "closed"
+        : "active";
   // Search reads the partner's name, the collaboration type and the goal.
   const words = query.trim().toLowerCase();
   const matches = (room) =>
@@ -136,6 +141,7 @@ export default function RoomsPage() {
         >
           <option value="all">All {noun}</option>
           <option value="active">Active</option>
+          <option value="completed">Completed</option>
           <option value="closed">Closed</option>
         </SelectField>
         <SelectField
@@ -160,7 +166,7 @@ export default function RoomsPage() {
           <h2>
             {words
               ? `No ${noun} match “${query.trim()}”`
-              : `No ${filter === "closed" ? "closed" : "active"} ${noun}`}
+              : `No ${filter === "all" ? "" : `${filter} `}${noun}`}
           </h2>
           <p>
             {words

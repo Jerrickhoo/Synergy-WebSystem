@@ -40,9 +40,14 @@ export default function TaskBoard({ room, partner }) {
         .includes(query.toLowerCase()),
   );
   const done = tasks.filter((task) => task.status === "done").length;
+  // The name the partner sees for you (server displayName): a founder's
+  // startup name when set. Both sides then show the same owner (D17).
+  const selfName =
+    (state.role === "founder" && state.profiles.founder?.startupName?.trim()) ||
+    state.accountName;
   const owner = (id) =>
     id === state.accountId
-      ? state.accountName
+      ? selfName
       : id
         ? partner?.name || "Collaborator"
         : "Unassigned";

@@ -236,7 +236,7 @@ test("pricing-limit changes preserve the saved pending quote", (t) => {
   assert.equal(s.payment(id).amount, 150000);
 });
 
-test("paid upgrade switches format only after payment succeeds", (t) => {
+test("a founder who accepts a mentor's paid upgrade goes straight to checkout", (t) => {
   const s = fixture(t),
     id = s.connect("quick-ask");
   s.pay(id);
@@ -245,13 +245,18 @@ test("paid upgrade switches format only after payment succeeds", (t) => {
   });
   s.roomAct(s.founder, id, "rate-answer", { rating: "helpful" });
   s.price("single-session", 200000);
-  s.roomAct(s.founder, id, "propose-upgrade", { format: "single-session" });
-  s.roomAct(s.mentor, id, "accept-upgrade");
+  s.roomAct(s.mentor, id, "propose-upgrade", { format: "single-session" });
+  const accepted = s.roomAct(s.founder, id, "accept-upgrade");
+  assert.equal(accepted.rooms[id].terms.draft.format, "quick-ask");
+  assert.equal(accepted.paymentCheckoutData?.status, "due");
+  assert.equal(s.view(s.mentor).paymentCheckoutData, undefined);
   s.pay(id);
   assert.equal(
     s.view(s.founder).rooms[id].terms.draft.format,
     "single-session",
   );
+  assert.equal(s.view(s.mentor).rooms[id].terms.draft.format, "single-session");
+  assert.equal(s.view(s.mentor).rooms[id].terms.draft.price, 200000);
   assert.equal(s.payment(id).amount, 200000);
 });
 
@@ -503,9 +508,61 @@ test("a paid upgrade waits for checkout and lapse keeps the old format", (t) => 
   s.roomAct(s.founder, id, "propose-upgrade", { format: "single-session" });
   s.roomAct(s.mentor, id, "accept-upgrade");
   assert.equal(s.view(s.founder).rooms[id].terms.draft.format, "quick-ask");
+  s.roomAct(s.founder, id, "pay", { providerRef: s.payment(id).providerRef });
   s.clock.value += 49 * 3600000;
   assert.equal(s.payment(id).status, "lapsed");
-  assert.equal(s.view(s.founder).rooms[id].terms.draft.format, "quick-ask");
+  const founder = s.view(s.founder);
+  assert.equal(founder.rooms[id].terms.draft.format, "quick-ask");
+  assert.equal(founder.rooms[id].mentorship.upgrade, undefined);
+  assert.equal(s.view(s.mentor).rooms[id].mentorship.upgrade, undefined);
+  assert.equal(founder.paymentCheckoutData, undefined);
+});
+
+// D1 (QA run, Nov 30): a founder-proposed upgrade the mentor accepts opened
+// checkout on the mentor's pages and gave the founder no way to pay.
+test("a founder-proposed paid upgrade opens checkout for the founder, not the mentor", (t) => {
+  const s = fixture(t),
+    id = s.connect("quick-ask");
+  s.pay(id);
+  s.roomAct(s.mentor, id, "deliver-answer", {
+    answer: "Measure completion before adding more onboarding steps.",
+  });
+  s.roomAct(s.founder, id, "rate-answer", { rating: "helpful" });
+  s.price("single-session", 200000);
+  const proposed = s.roomAct(s.founder, id, "propose-upgrade", {
+    format: "single-session",
+  });
+  const replyDeadline = Date.parse(
+    proposed.rooms[id].mentorship.upgrade.expiresAt,
+  );
+  s.clock.value = replyDeadline - 3600000;
+  const accepted = s.roomAct(s.mentor, id, "accept-upgrade");
+  // The mentor waits in the room; nothing is pinned to their pages, now or
+  // after reload.
+  assert.equal(accepted.paymentCheckoutData, undefined);
+  assert.equal(s.view(s.mentor).paymentCheckoutData, undefined);
+  assert.equal(s.view(s.mentor).rooms[id].payment?.status, "due");
+  assert.equal(s.view(s.mentor).rooms[id].payment?.upgrade, true);
+  const due = s.view(s.founder).rooms[id].payment;
+  assert.equal(due.upgrade, true);
+  assert.equal(due.status, "due");
+  // The founder's Pay now opens checkout for this payment, and success
+  // switches the format.
+  const checkout = s.roomAct(s.founder, id, "pay", {
+    providerRef: due.providerRef,
+  });
+  assert.equal(checkout.paymentCheckoutData.providerRef, due.providerRef);
+  s.clock.value = replyDeadline + 3600000;
+  s.act(s.founder, {
+    action: "simulate-payment",
+    activeRoomId: id,
+    values: { providerRef: due.providerRef, result: "success" },
+  });
+  const room = s.view(s.founder).rooms[id];
+  assert.equal(room.terms.draft.format, "single-session");
+  assert.equal(s.view(s.mentor).rooms[id].terms.draft.format, "single-session");
+  assert.equal(room.payment.status, "held");
+  assert.equal(room.payment.upgrade, false);
 });
 
 test("fee conservation covers every allowed price and price never changes matching", () => {
@@ -668,4 +725,71 @@ test("confirm delivery completes the normal async feedback milestone", (t) => {
   s.roomAct(s.founder, id, "confirm-delivery");
   assert.equal(s.payment(id).status, "released");
   assert.equal(s.view(s.founder).rooms[id].milestones.helpful.me, true);
+});
+
+// D9 (QA run, Nov 30): a session moved to within the hour got three
+// reminders at once, one saying it "starts tomorrow".
+test("a session within the hour gets one reminder, worded for when it starts", (t) => {
+  const s = fixture(t),
+    id = s.connect();
+  s.pay(id);
+  s.roomAct(s.mentor, id, "confirm-goal");
+  s.act(s.founder, {
+    form: "schedule",
+    activeRoomId: id,
+    values: {
+      date: "2031-03-04",
+      time: "10:00",
+      timeZone: "Asia/Manila",
+      durationMinutes: 60,
+    },
+  });
+  const starts = Date.parse("2031-03-04T02:00:00Z");
+  const reminders = () =>
+    s
+      .view(s.founder)
+      .notifications.filter(
+        (item) =>
+          item.roomId === id && /session starts|starts within/.test(item.text),
+      )
+      .map((item) => item.text);
+  // Thirty minutes before: only the one-hour reminder, and no generic
+  // duplicate.
+  s.clock.value = starts - 30 * 60000;
+  assert.deepEqual(reminders(), [
+    "Your mentorship session starts within the hour. Check your schedule and prep materials.",
+  ]);
+  assert.ok(!reminders().some((text) => /tomorrow/.test(text)));
+});
+
+test("a session a day away gets the 24-hour reminder, then the one-hour one", (t) => {
+  const s = fixture(t),
+    id = s.connect();
+  s.pay(id);
+  s.roomAct(s.mentor, id, "confirm-goal");
+  s.act(s.founder, {
+    form: "schedule",
+    activeRoomId: id,
+    values: {
+      date: "2031-03-04",
+      time: "10:00",
+      timeZone: "Asia/Manila",
+      durationMinutes: 60,
+    },
+  });
+  const starts = Date.parse("2031-03-04T02:00:00Z");
+  const texts = () =>
+    s
+      .view(s.founder)
+      .notifications.filter(
+        (item) => item.roomId === id && item.kind === "session-reminder",
+      )
+      .map((item) => item.text);
+  s.clock.value = starts - 20 * 3600000;
+  assert.deepEqual(texts(), [
+    "Your mentorship session starts within 24 hours. Check your schedule and prep materials.",
+  ]);
+  s.clock.value = starts - 45 * 60000;
+  assert.equal(texts().length, 2);
+  assert.match(texts()[0], /within the hour/);
 });

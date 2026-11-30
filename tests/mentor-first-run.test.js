@@ -850,6 +850,12 @@ test("P4.24c closing a booked slot with no other open times does not promise any
       .cancelledBy,
     "mentor",
   );
+  // D10 (QA run, Nov 30): the room's next step agrees with the update,
+  // rather than asking the founder to arrange a session they can't book.
+  const next = mentorshipNextAction(s.view(founder).rooms[booked.activeRoomId]);
+  assert.equal(next.page, "discover");
+  assert.match(next.text, /Find another mentor/);
+  assert.doesNotMatch(next.text, /Arrange a session/);
 });
 
 test("P5.30 the room carries the whole request", (t) => {

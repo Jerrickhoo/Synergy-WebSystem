@@ -1056,6 +1056,13 @@ test("account settings support visibility, session revocation and deletion", asy
     .getByRole("button", { name: "Permanently delete account" })
     .click();
   expect(deleteRequests).toBe(0);
+  // D19 (QA run, Nov 30): the field says what it expects, not the browser's
+  // "Please match the requested format."
+  await expect(
+    deletion.locator(".field-error", {
+      hasText: "Type DELETE in capital letters to confirm.",
+    }),
+  ).toBeVisible();
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
   await deletion
     .getByRole("button", { name: "Permanently delete account" })

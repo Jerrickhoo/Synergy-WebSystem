@@ -338,8 +338,11 @@ export function createFeatures({
               { dueAt: `${item.dueDate}T23:59:59Z`, tab: "milestones" },
             );
         }
-        for (const schedule of item.schedules ||
-          (item.schedule ? [item.schedule] : [])) {
+        // Mentorship sessions have their own reminders below; a second,
+        // generic one for the same session only doubled them (D9).
+        for (const schedule of isMentorRoom(room)
+          ? []
+          : item.schedules || (item.schedule ? [item.schedule] : [])) {
           const remaining = scheduleInstant(schedule).getTime() - time;
           if (remaining > 0 && remaining <= 86400000)
             add(
@@ -393,11 +396,24 @@ export function createFeatures({
           tab: "schedule",
           sessionAt: new Date(starts).toISOString(),
         };
+        // A session booked or moved to within the hour gets the one-hour
+        // reminder alone. A 24-hour reminder already shown stays in Updates.
+        // A session within 24 hours may still be today, so no "tomorrow" (D9).
+        const shown = (hours) =>
+          Boolean(
+            account.notificationCreatedAt?.[
+              `${state.role}:session-reminder:${base}:${hours}`
+            ],
+          );
         for (const [hours, label] of [
-          [24, "tomorrow"],
-          [1, "in one hour"],
+          [24, "within 24 hours"],
+          [1, "within the hour"],
         ])
-          if (time >= starts - hours * hourMs && time < starts)
+          if (
+            time >= starts - hours * hourMs &&
+            time < starts &&
+            (hours === 1 || time < starts - hourMs || shown(24))
+          )
             add(
               `session-reminder:${base}:${hours}`,
               `Your mentorship session starts ${label}. Check your schedule and prep materials.`,

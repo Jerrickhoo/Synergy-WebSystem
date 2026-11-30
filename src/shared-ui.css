@@ -13,6 +13,28 @@
   white-space: nowrap;
   border: 0;
 }
+/* Ratings, counts and amounts that sit beside each other line up. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+/* The shape of a page while its code loads (App.jsx PageSkeleton). */
+.page-skeleton {
+  display: grid;
+  gap: var(--space-4);
+}
+.page-skeleton-title {
+  width: 40%;
+  height: var(--text-2xl);
+}
+.page-skeleton-line {
+  width: 65%;
+  height: var(--text-md);
+  margin-bottom: var(--space-4);
+}
+.page-skeleton-card {
+  height: var(--space-8);
+  border-radius: var(--radius-lg);
+}
 
 /* Post-test polish: shared interactive surfaces and custom single selects. */
 .interactive-surface {

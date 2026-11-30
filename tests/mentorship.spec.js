@@ -211,6 +211,10 @@ test("mentor requests can be withdrawn and declined, remain consistent after ref
   browser,
   request,
 }, testInfo) => {
+  // Two participants, refreshes and layout checks at four widths with axe
+  // scans: 7–11 s in Chromium and Firefox, but a loaded WebKit run reached the
+  // 30 s default (D-T1, QA run Nov 30; isolated WebKit runs took 12–17 s).
+  test.setTimeout(60000);
   const founder = await account(request, "founder"),
     mentor = await account(request, "mentor");
   await post(

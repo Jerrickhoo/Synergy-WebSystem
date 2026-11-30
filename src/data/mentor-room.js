@@ -61,6 +61,21 @@ export const resolvedOutcomes = [
   "no-show-founder",
   "no-show-both",
 ];
+// Moderators read outcomes and reports in plain words, never the raw codes.
+export const resolvedOutcomeLabels = {
+  held: "Session held",
+  "no-show-mentor": "Mentor missed it",
+  "no-show-founder": "Founder missed it",
+  "no-show-both": "Both missed it",
+};
+// One participant's attendance report, in the third person.
+export function attendanceReportText(status, reporter) {
+  const other = reporter === "mentor" ? "founder" : "mentor";
+  if (status === "held") return "the session was held";
+  if (status === "partner-absent") return `the ${other} missed it`;
+  if (status === "i-missed") return `the ${reporter} missed it`;
+  return "no report yet";
+}
 export const isMentorRoom = (room) =>
   room?.type === "mentorship" && Boolean(room.mentorship);
 export const roomFormat = (room) =>
@@ -602,6 +617,21 @@ export function mentorshipNextAction(room) {
       mine: false,
       text: "Waiting for the founder to book another slot",
       tab: "schedule",
+    };
+  // D10 (QA run, Nov 30): with no other slot open, the founder can't book
+  // here, so the step is the same as the update: find another mentor.
+  if (
+    noSession &&
+    format.id === "office-hours" &&
+    room.role === "founder" &&
+    room.mentorship.slotReleased &&
+    !room.officeHoursSuggestions?.length
+  )
+    return {
+      mine: true,
+      text: "No other Office Hours slots are open. Find another mentor",
+      action: "Explore matches",
+      page: "discover",
     };
   if (noSession)
     return {

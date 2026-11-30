@@ -228,6 +228,34 @@ export default function SettingsPage() {
       setWorking(false);
     }
   }
+  const confirmationError =
+    state.formErrors?.scope === "account-confirmation-form"
+      ? state.formErrors.fields?.confirmation
+      : "";
+  // GET /api/account/export, saved as a file. The server leaves out password
+  // hashes and other people's private details.
+  const [exporting, setExporting] = useState(false);
+  async function exportData() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const data = await integrationRequest("account/export");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      link.download = "synergy-account.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      notify("Your data was downloaded as synergy-account.json.");
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setExporting(false);
+    }
+  }
   async function change(path, body) {
     if (submitting.current || state.busy) return;
     submitting.current = true;
@@ -525,7 +553,9 @@ export default function SettingsPage() {
                   ))
                 ) : (
                   <p className="muted">
-                    No one is blocked. You can block someone from their profile.
+                    No one is blocked. To block someone, open Safety in your
+                    room with them, or choose Block this collaborator on their
+                    request.
                   </p>
                 )}
               </section>
@@ -553,6 +583,26 @@ export default function SettingsPage() {
                     onClick={(event) => openDialog("sessions", event)}
                   >
                     Sign out other sessions
+                  </button>
+                </div>
+                <div className="account-action-row">
+                  <div>
+                    <h3>Your data</h3>
+                    <p className="muted">
+                      A JSON copy of your profiles, rooms, messages, reviews,
+                      uploads list and preferences.
+                    </p>
+                  </div>
+                  <button
+                    className="btn"
+                    disabled={busy || exporting}
+                    aria-busy={exporting}
+                    onClick={exportData}
+                  >
+                    {exporting && (
+                      <span className="spinner" aria-hidden="true" />
+                    )}
+                    Download my data
                   </button>
                 </div>
               </section>
@@ -700,6 +750,9 @@ export default function SettingsPage() {
             className="grid"
             aria-busy={busy}
             onSubmit={confirm}
+            // A server error is about the last attempt; editing starts a new
+            // one, so it shouldn't sit beside the next field message (D19).
+            onInput={() => actionError && setActionError("")}
           >
             <FormErrors scope="account-confirmation-form" />
             {dialog === "pause" ? (
@@ -774,10 +827,15 @@ export default function SettingsPage() {
                   id="delete-confirmation"
                   name="confirmation"
                   pattern="DELETE"
+                  data-pattern-message="Type DELETE in capital letters to confirm."
                   required
                   autoComplete="off"
                   disabled={busy}
                 />
+                {/* Shown beside the field, like room forms (D19). */}
+                {confirmationError && (
+                  <p className="field-help field-error">{confirmationError}</p>
+                )}
               </div>
             )}
             {actionError && (
