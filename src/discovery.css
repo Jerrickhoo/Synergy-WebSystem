@@ -603,6 +603,19 @@
   gap: var(--space-3);
   margin-top: var(--space-7);
 }
+.sample-startups {
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+}
+.sample-startups > summary {
+  cursor: pointer;
+  color: var(--green-dark);
+  font-weight: 600;
+  width: fit-content;
+}
+.sample-startups > .sample-people {
+  margin-top: var(--space-3);
+}
 .sample-people h2 {
   margin: 0;
   font-size: var(--text-lg);

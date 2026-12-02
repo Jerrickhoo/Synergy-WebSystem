@@ -132,7 +132,7 @@ export default function SamplePeople() {
       }
     }
   }
-  return (
+  const section = (
     <section className="sample-people" aria-labelledby="sample-people-title">
       <h2 id="sample-people-title">
         Add sample {mentor ? "startups" : "people"} from DummyJSON
@@ -223,5 +223,13 @@ export default function SamplePeople() {
         </ul>
       )}
     </section>
+  );
+  return mentor ? (
+    <details className="sample-startups">
+      <summary>Try with sample startups</summary>
+      {section}
+    </details>
+  ) : (
+    section
   );
 }
