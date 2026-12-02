@@ -91,10 +91,10 @@
   }
 }
 
-/* Mentoring settings (Phase 1). Groups are separated by space, not rules. */
+/* Mentoring settings */
 .mentoring-settings {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   margin-bottom: var(--space-6);
 }
 .mentoring-settings > p {
@@ -121,8 +121,11 @@
 .mentoring-group {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
 }
-.mentoring-group h3 {
+.mentoring-group > h3 {
   margin: 0;
   font-size: var(--text-lg);
   text-wrap: balance;
@@ -140,9 +143,7 @@
 .mentoring-group .select-field {
   width: min(100%, 320px);
 }
-/* Buttons sit at their own width at the group's start, not full width. */
-.mentoring-group > .btn,
-.mentoring-group > button {
+.mentoring-group > .btn {
   justify-self: start;
 }
 .pause-confirm {
@@ -154,11 +155,13 @@
   color: var(--warning-text);
 }
 .mentoring-usage {
+  color: var(--muted);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .mentoring-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: var(--space-3) var(--space-4);
   width: 100%;
 }
@@ -175,6 +178,7 @@
   margin: 0;
   padding: 0;
   border: 0;
+  min-inline-size: 0;
   width: 100%;
 }
 .mentoring-formats legend {
@@ -224,24 +228,26 @@
   display: grid;
   gap: var(--space-1);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-/* Labels share one line (fields align at the top); the button sits level
-   with the boxes. */
 .mentoring-conflict-form {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: end;
   width: 100%;
 }
-.mentoring-conflict-form > .btn,
-.mentoring-conflict-form > button {
-  align-self: end;
+.mentoring-conflict-form > :not(.field, .select-field) {
+  grid-column: 1 / -1;
 }
 .mentoring-conflict-form .field,
 .mentoring-conflict-form .select-field {
   width: auto;
+  justify-self: stretch;
 }
 .mentoring-guidelines {
   width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
 }
 .mentoring-guidelines summary {
   cursor: pointer;
@@ -260,6 +266,9 @@
 }
 .mentoring-guidelines li {
   text-wrap: pretty;
+}
+.mentoring-guidelines > p {
+  margin-top: var(--space-3);
 }
 .mentoring-banner {
   display: flex;
@@ -322,6 +331,106 @@
 .mentor-request-card {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.mentor-home-requests > ul {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mentor-home-requests li,
+.incoming-request-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.mentor-home-requests li {
+  border-top: 1px solid var(--line);
+  padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
+.mentor-home-requests li p,
+.incoming-request-heading p,
+.incoming-request-heading h2 {
+  margin: 0;
+}
+
+.mentor-home-requests li p,
+.incoming-request-heading p,
+.incoming-mentor-request .request-founder,
+.incoming-mentor-request .mentor-request-answers dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.mentor-home-requests li button {
+  text-align: start;
+}
+
+.mentor-request-card.incoming-mentor-request > .incoming-request-heading {
+  margin-top: 0;
+}
+
+.incoming-mentor-request .mentor-request-answers {
+  gap: var(--space-4);
+}
+
+.incoming-mentor-request .mentor-request-answers dd {
+  margin-top: var(--space-1);
+}
+
+.incoming-request-actions {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+}
+
+.mentor-room-view .room-next-step.mine {
+  border-inline-start-width: 4px;
+}
+
+.mentor-room-view .room-next-step.mine .now-copy strong {
+  font-size: var(--text-lg);
+  text-wrap: pretty;
+}
+
+.mentor-room-view .mentor-stage-line .stage.done:not(.current) .stage-dot {
+  background-color: var(--surface-soft);
+  color: var(--muted);
+}
+
+.mentor-room-view #room-goal :is(.room-goal-confirmed, .room-goal-proposed) {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.mentor-room-view #room-goal :is(.room-goal-confirmed, .room-goal-proposed) h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.mentor-room-view #room-goal :is(.room-goal-confirmed, .room-goal-proposed) p {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mentor-room-view .room-cycle-history {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+
+.mentor-room-view .room-cycle-history summary {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
 }
 
 .mentor-request-answers dt {
@@ -429,7 +538,7 @@
   gap: var(--space-3);
 }
 /* The listing card follows requests or mentees on Home; keep the groups apart. */
-.mentor-home > :is(.card, .mentor-requests-list) + .mentor-live {
+.mentor-home > .card + .mentor-live {
   margin-top: var(--space-5);
 }
 .mentor-live h2 {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { approvalCopy } from "../data/mentor-onboarding.js";
 import { useApp } from "../state/AppContext.jsx";
 import PageHeader from "./PageHeader.jsx";
-import { RequestCard } from "../pages/RequestsPage.jsx";
+import { RequestPreview } from "../pages/RequestsPage.jsx";
 import {
   activeRooms,
   profileFieldNames,
@@ -415,12 +415,18 @@ export default function MentorHome() {
       {next && !next.generic && <NextStepCard next={next} />}
       {quiet && <HomeTopMatches lead={Boolean(next?.generic)} />}
       {requests.length > 0 && (
-        <section className="mentor-requests-list" aria-label="Top requests">
-          {requests.slice(0, 2).map((request) => (
-            <RequestCard key={request.id} request={request} />
-          ))}
+        <section
+          className="card panel mentor-home-requests"
+          aria-label="Top requests"
+        >
+          <h2>Pending requests</h2>
+          <ul>
+            {requests.slice(0, 2).map((request) => (
+              <RequestPreview key={request.id} request={request} />
+            ))}
+          </ul>
           <button
-            className="btn"
+            className="link-btn"
             onClick={() => onAction({ page: "requests" })}
           >
             View all requests
