@@ -71,6 +71,7 @@ function RecordTitle({ id, title, list, label }) {
 
 function Deals({ rows, mentor }) {
   const { onAction } = useApp();
+  const showType = !mentor || rows.some(({ kind }) => kind !== "Mentorship");
   return (
     <section
       className="card panel activity-record"
@@ -101,7 +102,7 @@ function Deals({ rows, mentor }) {
             <thead>
               <tr>
                 <th scope="col">With</th>
-                <th scope="col">Type</th>
+                {showType && <th scope="col">Type</th>}
                 <th scope="col">Opened</th>
                 <th scope="col">Status</th>
                 <th scope="col">Last update</th>
@@ -116,7 +117,7 @@ function Deals({ rows, mentor }) {
                   <th scope="row" data-label="With">
                     {row.name}
                   </th>
-                  <td data-label="Type">{row.kind}</td>
+                  {showType && <td data-label="Type">{row.kind}</td>}
                   <td data-label="Opened">
                     <DateCell iso={row.openedAt} />
                   </td>

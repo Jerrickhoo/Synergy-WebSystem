@@ -552,21 +552,23 @@ export default function DiscoverPage() {
                 )}
               </h2>
             </div>
-            <div className="field discovery-sort">
-              <SelectField
-                id="match-sort"
-                label="Sort by"
-                value={order}
-                onChange={(event) => setSort(event.target.value)}
-                options={[
-                  ...(searching
-                    ? [{ value: "relevance", label: "Best match" }]
-                    : []),
-                  { value: "fit", label: "Highest fit" },
-                  { value: "trust", label: "Highest trust rating" },
-                ]}
-              />
-            </div>
+            {(state.role !== "mentor" || total > 0) && (
+              <div className="field discovery-sort">
+                <SelectField
+                  id="match-sort"
+                  label="Sort by"
+                  value={order}
+                  onChange={(event) => setSort(event.target.value)}
+                  options={[
+                    ...(searching
+                      ? [{ value: "relevance", label: "Best match" }]
+                      : []),
+                    { value: "fit", label: "Highest fit" },
+                    { value: "trust", label: "Highest trust rating" },
+                  ]}
+                />
+              </div>
+            )}
           </div>
           <div
             className="match-list"

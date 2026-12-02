@@ -58,6 +58,7 @@ export default function CalendarPage() {
 }
 function CalendarContent() {
   const { state, model, onAction } = useApp();
+  const mentor = state.role === "mentor";
   const [month, setMonth] = useState(() => new Date());
   const [date, setDate] = useState(() => localDateKey(new Date()));
   const [filter, setFilter] = useState("all");
@@ -108,7 +109,9 @@ function CalendarContent() {
         title="Calendar"
         intro="Sessions and deadlines across your collaborations."
       />
-      <div className="calendar-controls section-gap">
+      <div
+        className={`calendar-controls section-gap${mentor ? " mentor-calendar-controls" : ""}`}
+      >
         <div
           className="calendar-view-switch"
           role="group"
@@ -272,10 +275,12 @@ function CalendarContent() {
               ) : (
                 <div className="agenda-empty">
                   <h3>No events on this day</h3>
-                  <p>
-                    Select another date or add a session or deadline in a
-                    collaboration.
-                  </p>
+                  {!mentor && (
+                    <p>
+                      Select another date or add a session or deadline in a
+                      collaboration.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

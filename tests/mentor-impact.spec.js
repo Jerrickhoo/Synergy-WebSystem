@@ -20,13 +20,9 @@ test("Impact suppresses sparse data and opens a printable volunteer certificate"
   );
   await open(page, mentor, "impact");
   await expect(
-    page.getByRole("heading", { name: "Mentoring impact" }),
+    page.getByRole("heading", { name: "Your first session" }),
   ).toBeVisible();
-  // Before the first held session one line explains what will appear,
-  // instead of a grid of empty tiles (readiness plan P8).
-  await expect(
-    page.getByText(/Your impact appears here after your first held session/),
-  ).toBeVisible();
+  await expect(page.getByText(/After you hold a session/)).toBeVisible();
   await expect(page.locator(".impact-stats")).toHaveCount(0);
   for (const width of [1440, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 900 });

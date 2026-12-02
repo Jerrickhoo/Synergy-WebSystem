@@ -815,6 +815,11 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-wrap: pretty;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mentee-goal strong {
+  margin-inline-end: var(--space-1);
 }
 .mentee-step {
   color: var(--muted);
@@ -824,12 +829,20 @@
 .mentee-progress .step-dots {
   margin-top: var(--space-1);
 }
+.mentor-impact-empty > p {
+  max-width: 64ch;
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+.mentee-group .collaboration-row > .btn {
+  justify-self: end;
+}
 @media (max-width: 760px) {
   .mentee-group .collaboration-row {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
-  .mentee-group .collaboration-row .btn {
+  .mentee-group .collaboration-row > .btn {
     justify-self: start;
   }
 }
