@@ -5,14 +5,13 @@ import Brand from "./Brand.jsx";
 import NotificationPreview from "./NotificationPreview.jsx";
 import Avatar from "./Avatar.jsx";
 import { accountVerified } from "../data/collaboration.js";
+import { unreadNotifications } from "../data/notifications.js";
 
 export default function Topbar() {
   const { state, model, onAction } = useApp();
   const headerRef = useRef(null);
   const actionsRef = useRef(null);
-  const unread = (state.notifications || []).filter(
-    (item) => !item.read,
-  ).length;
+  const unread = unreadNotifications(state.notifications).length;
   return (
     <header ref={headerRef} className="topbar simple-topbar">
       <button

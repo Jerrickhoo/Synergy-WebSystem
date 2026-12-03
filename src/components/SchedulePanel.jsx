@@ -70,7 +70,11 @@ function SessionPlanner({ room, partner }) {
   }, [errors, review]);
   const errorProps = (name) => ({
     "aria-invalid": errors[name] ? true : undefined,
-    "aria-describedby": errors[name] ? "schedule-local-errors" : undefined,
+    "aria-describedby": errors[name]
+      ? ["date", "time"].includes(name)
+        ? `schedule-local-error-${name}`
+        : "schedule-local-errors"
+      : undefined,
   });
   const closed = terminalStatuses.includes(room.status);
   const values = { date, time, count, durationMinutes: duration, timeZone };
@@ -220,6 +224,11 @@ function SessionPlanner({ room, partner }) {
                   disabled={closed || state.busy}
                   onChange={(event) => changeDate(event.target.value)}
                 />
+                {errors.date && (
+                  <p className="field-error" id="schedule-local-error-date">
+                    {errors.date}
+                  </p>
+                )}
               </div>
               <WorkspaceCalendar
                 month={month}
@@ -292,6 +301,11 @@ function SessionPlanner({ room, partner }) {
                   disabled={closed || state.busy}
                   onChange={(event) => change(setTime, event.target.value)}
                 />
+                {errors.time && (
+                  <p className="field-error" id="schedule-local-error-time">
+                    {errors.time}
+                  </p>
+                )}
               </div>
               <div className="session-preferences">
                 <div className="field">

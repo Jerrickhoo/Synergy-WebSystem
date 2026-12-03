@@ -3,6 +3,7 @@ import { PaymentSettings } from "../components/Payments.jsx";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import { NotificationSoundSettings } from "../components/NotificationSound.jsx";
 import SelectField from "../components/SelectField.jsx";
 import Overlay from "../components/Overlay.jsx";
 import FormErrors from "../components/FormErrors.jsx";
@@ -332,6 +333,7 @@ export default function SettingsPage() {
             aria-labelledby="notification-settings"
           >
             <h2 id="notification-settings">Notifications</h2>
+            <NotificationSoundSettings key={state.accountId} />
             <p className="settings-intro">
               Anything that needs your reply always shows.
             </p>

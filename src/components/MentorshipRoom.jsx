@@ -16,6 +16,7 @@ import RatingScale from "./RatingScale.jsx";
 import { mentorFormat } from "../data/mentor-formats.js";
 import {
   attendanceOpen,
+  advisoryCheckInsResolved,
   awaitingPayment,
   dayMs,
   followupEngagement,
@@ -25,7 +26,6 @@ import {
   mentorSessions,
   mentorshipNextAction,
   reviewCategories,
-  stageMarks,
   noteSessions,
   roomFormat,
 } from "../data/mentor-room.js";
@@ -36,6 +36,14 @@ import { formatDate, formatDateTime, timeZoneLabel } from "../data/dates.js";
 import SelectField from "./SelectField.jsx";
 import FilePicker from "./FilePicker.jsx";
 import StepDots from "./StepDots.jsx";
+import MentorshipOverview from "./MentorshipOverview.jsx";
+import WaitingForPartner from "./WaitingForPartner.jsx";
+import ProgressNavigation from "./ProgressNavigation.jsx";
+import {
+  nextActionOutcome,
+  nextActionOwner,
+} from "../data/progress-navigation.js";
+import { zonedDateKey } from "../data/planning.js";
 
 const reports = {
   held: "Session held",
@@ -106,6 +114,9 @@ function RoomForm({
   reset = false,
   disabled = false,
   primary = false,
+  onChange,
+  onResult,
+  beforeSubmit,
 }) {
   const { onAction, onSubmit, state } = useApp();
   return (
@@ -113,7 +124,12 @@ function RoomForm({
       data-form={command.form || command.action}
       data-id={command.id}
       className="mentor-request-form"
+      onChange={onChange}
       onSubmit={async (event) => {
+        if (disabled || state.busy) {
+          event.preventDefault();
+          return;
+        }
         const form = event.currentTarget;
         const success = command.form
           ? await onSubmit(event)
@@ -128,17 +144,22 @@ function RoomForm({
               event,
             );
         if (success && reset) form.reset();
+        onResult?.(Boolean(success));
       }}
     >
       <RoomFormScope.Provider value={command.form || command.action}>
         {fields}
       </RoomFormScope.Provider>
-      <button
-        className={primary ? "btn primary" : "btn"}
-        disabled={state.busy || disabled}
-      >
-        {state.busy ? "Saving…" : label}
-      </button>
+      <div className="room-form-actions">
+        {beforeSubmit}
+        <button
+          type="submit"
+          className={primary ? "btn primary" : "btn"}
+          disabled={state.busy || disabled}
+        >
+          {state.busy ? "Saving…" : label}
+        </button>
+      </div>
     </form>
   );
 }
@@ -197,6 +218,7 @@ function RoomField({
   required = false,
   type = "textarea",
   maxLength = 3000,
+  min,
 }) {
   const { state } = useApp();
   const scope = useContext(RoomFormScope);
@@ -225,6 +247,7 @@ function RoomField({
           name={name}
           id={id}
           type={type}
+          min={min}
           defaultValue={value}
           required={required}
           {...invalid}
@@ -264,9 +287,15 @@ function EvidenceList({ items = [] }) {
 }
 
 function PrepChecklist({ room, closed, doc = false }) {
-  const { onUpload, state } = useApp();
+  const { onUpload, state, model } = useApp();
   const prep = room.mentorship.prep;
+  const [dirty, setDirty] = useState(false);
+  const [shareResult, setShareResult] = useState(null);
+  const partner = model
+    .allPeople()
+    .find((person) => person.id === room.partnerId);
   const shared = doc ? room.milestones.uploaded?.attachment : prep?.sharedAt;
+  const [editingPrep, setEditingPrep] = useState(() => !shared);
   const goalItem = room.milestones[goalMilestone(room)];
   const goalConfirmed = Boolean(goalItem?.me || goalItem?.partner);
   const upcoming = mentorSessions(room)
@@ -288,7 +317,35 @@ function PrepChecklist({ room, closed, doc = false }) {
       <h2>{doc ? "Review materials" : "Session prep"}</h2>
       {/* While a payment is due, the line below already says prep waits. */}
       {!(room.role === "founder" && !shared && awaitingPayment(room)) && (
-        <p>{shared ? "Prep shared" : "Prep not shared yet"}</p>
+        <div
+          className={shared ? "schedule-success" : "field-help"}
+          role="status"
+        >
+          <div>
+            <strong>
+              {shared ? "Preparation shared" : "Preparation not shared yet"}
+            </strong>
+            {!doc && prep?.sharedAt && (
+              <p>
+                Shared{" "}
+                <time dateTime={prep.sharedAt}>
+                  {formatDateTime(prep.sharedAt)}
+                </time>
+                .
+                {room.role === "founder"
+                  ? ` Visible to you and ${partner?.name || "your mentor"}.`
+                  : " Visible to you and the founder."}
+              </p>
+            )}
+            {!doc && dirty && (
+              <p>
+                {shared
+                  ? "Unshared changes — your mentor still sees the last shared version. Share again to update it."
+                  : "Unshared changes — your mentor cannot see these edits until you share preparation."}
+              </p>
+            )}
+          </div>
+        </div>
       )}
       {prep && (
         <dl className="mentor-request-answers">
@@ -354,8 +411,53 @@ function PrepChecklist({ room, closed, doc = false }) {
           ) : (
             <RoomForm
               command={{ form: "prep-checklist" }}
+              beforeSubmit={
+                shared &&
+                !editingPrep && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={state.busy}
+                    onClick={() => {
+                      setEditingPrep(true);
+                      setShareResult(null);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector('#room-prep [name="deck"]')
+                          ?.focus(),
+                      );
+                    }}
+                  >
+                    Make changes
+                  </button>
+                )
+              }
+              onChange={(event) => {
+                const values = new FormData(event.currentTarget);
+                setDirty(
+                  ["deck", "metrics", "links"].some(
+                    (key) =>
+                      String(values.get(key) || "").trim() !==
+                      (prep?.[key] || ""),
+                  ),
+                );
+                setShareResult(null);
+              }}
+              onResult={(success) => {
+                setShareResult(success);
+                if (success) {
+                  setDirty(false);
+                  setEditingPrep(false);
+                }
+              }}
               fields={
-                <>
+                <fieldset
+                  className="prep-fields"
+                  disabled={!editingPrep || state.busy}
+                >
+                  <legend className="visually-hidden">
+                    Preparation details
+                  </legend>
                   <RoomField name="deck" label="Deck" value={prep?.deck} />
                   <RoomField
                     name="metrics"
@@ -363,13 +465,36 @@ function PrepChecklist({ room, closed, doc = false }) {
                     value={prep?.metrics}
                   />
                   <RoomField name="links" label="Links" value={prep?.links} />
-                </>
+                </fieldset>
               }
-              label="Share preparation"
+              label={
+                shared && !dirty ? (
+                  <>
+                    <Icon name="check" /> Preparation shared
+                  </>
+                ) : shareResult === false ? (
+                  "Retry sharing preparation"
+                ) : shared ? (
+                  "Share updated preparation"
+                ) : (
+                  "Share preparation"
+                )
+              }
+              disabled={!editingPrep || (Boolean(shared) && !dirty)}
               // The founder's main action until the goal is confirmed; after
               // that, arranging the session is (the next-step card above).
               primary={!shared && !goalConfirmed}
             />
+          )}
+          {!doc && shareResult !== null && (
+            <p
+              role={shareResult ? "status" : "alert"}
+              className={shareResult ? "field-help" : "field-help field-error"}
+            >
+              {shareResult
+                ? "Preparation shared successfully. Your mentor can now view it in this room."
+                : "Preparation could not be shared. Your edits are still here. Retry sharing preparation."}
+            </p>
           )}
         </>
       )}
@@ -562,11 +687,12 @@ function AdvisoryCycle({ room, partner }) {
     cycle.phase === "review" &&
     (reviewDue || continueDue);
   return (
-    <section className="card panel mentor-requests-list">
+    <section className="card panel mentor-requests-list" id="room-cycle">
       <h2>Mentorship cycle {cycle.number}</h2>
       <p>
         {cycle.checkIns} check-ins · ends {formatDate(cycle.dueAt)}
       </p>
+      <ReviewResolvedCheckIns room={room} />
       {cycle.phase === "review" &&
         !mine &&
         !cycle.reviewWindowClosed &&
@@ -780,6 +906,28 @@ function Upgrade({ room, partner }) {
   );
 }
 
+function ReviewResolvedCheckIns({ room }) {
+  if (!advisoryCheckInsResolved(room)) return null;
+  const sessions = mentorSessions(room);
+  return (
+    <div className="info-note" role="status">
+      <p>
+        {sessions.filter((session) => session.outcome === "held").length}{" "}
+        check-ins held ·{" "}
+        {sessions.filter((session) => session.cancelledAt).length} canceled. No
+        check-ins are still waiting to take place.
+      </p>
+      <p>
+        You can reschedule canceled check-ins from Schedule, or review the work
+        completed in this cycle now. Canceled check-ins will not count as held.
+      </p>
+      <RoomAction action="start-cycle-review" primary>
+        Review cycle now
+      </RoomAction>
+    </div>
+  );
+}
+
 function Schedule({ room, closed, partner }) {
   const { state, onAction } = useApp();
   const sessions = mentorSessions(room);
@@ -804,6 +952,7 @@ function Schedule({ room, closed, partner }) {
         id={`${prefix}-date`}
         type="date"
         label="Date"
+        min={zonedDateKey(new Date(), zone)}
         required
       />
       <RoomField
@@ -1010,6 +1159,7 @@ function Schedule({ room, closed, partner }) {
           </article>
         );
       })}
+      <ReviewResolvedCheckIns room={room} />
       <SimulateSessionHeld room={room} closed={closed} partner={partner} />
       {!closed &&
         goal &&
@@ -1244,29 +1394,12 @@ export default function MentorshipRoom({ room }) {
           </>
         );
       })()}
-      <ol
-        className="stage-line mentor-stage-line"
-        aria-label="Mentorship progress"
-      >
-        {stageMarks(room).map(({ label, done, current }) => (
-          <li
-            key={label}
-            className={["stage", done && "done", current && "current"]
-              .filter(Boolean)
-              .join(" ")}
-            aria-current={current ? "step" : undefined}
-          >
-            <span className="stage-dot" aria-hidden="true">
-              {done && <Icon name="check" />}
-            </span>
-            <span>
-              {label}
-              {/* aria-current already announces the current step. */}
-              {done && <span className="visually-hidden">, completed</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <ProgressNavigation
+        room={room}
+        onNavigate={(step) =>
+          step.review ? onAction({ page: "review" }) : goToStep(step)
+        }
+      />
       {room.status === "cancelled" ? (
         <section className="card panel mentor-room-closed" role="status">
           <h2>{closedRoomText(room)}</h2>
@@ -1319,8 +1452,33 @@ export default function MentorshipRoom({ room }) {
                     : "Their turn"}
             </span>
             <strong>{next.text}</strong>
+            <span className="next-action-owner">
+              {nextActionOwner(next, partner?.name)}
+            </span>
+            {nextActionOutcome(room, next) && (
+              <span className="now-detail">
+                {nextActionOutcome(room, next)}
+              </span>
+            )}
+            <WaitingForPartner
+              next={next}
+              name={partner?.name || "your collaborator"}
+            />
           </div>
           <div className="now-actions">
+            {!next.mine && !next.done && !next.upNext && !closed && (
+              <button
+                className="btn"
+                onClick={() => onAction({ action: "room-tab", tab: "chat" })}
+              >
+                Message {partner?.name || "collaborator"}
+              </button>
+            )}
+            {next.upNext && next.tab && next.tab !== tab && (
+              <button className="btn" onClick={() => goToStep(next)}>
+                View schedule
+              </button>
+            )}
             {/* Prototype only: while a fictional partner's turn waits, the
                 shortcut that takes it is on the step's tab (D16). */}
             {!next.mine &&
@@ -1415,6 +1573,7 @@ export default function MentorshipRoom({ room }) {
       >
         {tab === "overview" && (
           <>
+            <MentorshipOverview room={room} />
             <section className="card panel" id="room-goal">
               <h2>Mentorship goal</h2>
               {/* What the session is for leads; the request it came from

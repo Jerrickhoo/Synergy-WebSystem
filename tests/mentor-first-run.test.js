@@ -360,6 +360,39 @@ test("P2.7 a declined or expired founder gets an unread action, never a digest",
   );
 });
 
+test("check-in scheduling returns the time field for an elapsed time today", (t) => {
+  const s = setup(t);
+  const mentor = s.user("Pat", "mentor", mentorValues);
+  const founder = s.user("Alex", "founder", founderValues);
+  s.capacity(mentor, { monthlyHours: 40 });
+  s.request(founder, mentor, "ongoing-advisory");
+  const activeRoomId = s.accept(mentor, founder);
+  s.act(mentor, { action: "confirm-goal", activeRoomId });
+  s.clock.value = Date.parse("2031-03-03T16:42:00Z");
+  const propose = (date, time) =>
+    s.act(founder, {
+      form: "propose-check-in-time",
+      activeRoomId,
+      values: { date, time, timeZone: "Asia/Shanghai" },
+    });
+  assert.throws(
+    () => propose("2031-03-04", "00:40"),
+    (error) => {
+      assert.deepEqual(error.fields, { time: "Choose a future time." });
+      return true;
+    },
+  );
+  assert.throws(
+    () => propose("2031-03-03", "00:40"),
+    (error) => {
+      assert.deepEqual(error.fields, {
+        date: "Choose today or a future date.",
+      });
+      return true;
+    },
+  );
+});
+
 test("P2.7 and P2.8 a proposed check-in time is an unread action for the mentor", (t) => {
   const s = setup(t);
   const mentor = s.user("Pat", "mentor", mentorValues);
@@ -1438,6 +1471,19 @@ test("R3.2 while a payment is due, the room offers no command the server would r
     values: { deck: "https://deck.example/view" },
   });
   assert.ok(shared.rooms[id].mentorship.prep.sharedAt);
+  const received = s.view(mentor);
+  assert.deepEqual(
+    received.rooms[id].mentorship.prep,
+    shared.rooms[id].mentorship.prep,
+  );
+  const prepNotice = received.notifications.find(
+    (item) => item.roomId === id && item.text === "Session prep shared.",
+  );
+  assert.ok(
+    prepNotice,
+    "the mentor receives a notification linked to the preparation room",
+  );
+  assert.equal(prepNotice.tab, "overview");
 });
 
 test("R3.3 a mentorship room card names its stage once, in sentence case", (t) => {

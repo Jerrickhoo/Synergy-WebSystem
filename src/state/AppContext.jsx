@@ -134,6 +134,7 @@ const remoteActions = new Set([
   "simulate-office-rebooking",
   "simulate-sample-request",
   "confirm-check-in-time",
+  "start-cycle-review",
   "report-attendance",
   "reschedule-session",
   "cancel-session",
@@ -617,14 +618,13 @@ export function AppProvider({ children }) {
     let closeStream = null;
     let streamFailures = 0;
     let reconnect = null;
-    // force: check now even in a background tab (see the account channel).
+    // force: bypass reconnect backoff for an explicit account refresh.
     async function refresh(force = false) {
       if (pending.current || refreshing) {
         missed = true;
         return;
       }
-      if ((document.hidden && !force) || (Date.now() < retryAt && !force))
-        return;
+      if (Date.now() < retryAt && !force) return;
       missed = false;
       refreshing = true;
       lastCheck = Date.now();
@@ -675,7 +675,7 @@ export function AppProvider({ children }) {
       }
     }
     function openStream() {
-      if (stopped || closeStream || document.hidden || !token.current) return;
+      if (stopped || closeStream || !token.current) return;
       closeStream = watchChanges(token.current, {
         onOpen() {
           streamOpen = true;
@@ -697,8 +697,8 @@ export function AppProvider({ children }) {
         },
       });
     }
-    // Background tabs give their stream back, as browsers allow only a few
-    // open connections per site.
+    // Keep background tabs subscribed so incoming messages can chime before
+    // the recipient returns. Only close the stream on cleanup/sign-out.
     function stopStream() {
       clearTimeout(reconnect);
       closeStream?.();
@@ -709,14 +709,19 @@ export function AppProvider({ children }) {
     openStream();
     refreshNow.current = () => refresh(true);
     const timer = setInterval(() => {
-      if (missed || !streamOpen || Date.now() - lastCheck >= 60000) refresh();
+      if (
+        missed ||
+        !streamOpen ||
+        Math.floor(Date.now() / 60000) !== Math.floor(lastCheck / 60000)
+      )
+        refresh();
     }, 1500);
     const resume = () => {
       retryAt = 0;
       refresh();
     };
     const visibility = () => {
-      if (document.hidden) return stopStream();
+      if (document.hidden) return;
       streamFailures = 0;
       clearTimeout(reconnect);
       openStream();

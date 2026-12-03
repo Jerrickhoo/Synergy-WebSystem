@@ -6,7 +6,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { createWorkspace } from "../server/workspace.js";
-import { mentorSessions, mentorshipStage } from "../src/data/mentor-room.js";
+import {
+  mentorSessions,
+  mentorshipStage,
+  mentorshipStageText,
+  stageMarks,
+} from "../src/data/mentor-room.js";
+import { progressNavigation } from "../src/data/progress-navigation.js";
 import { mentorRequestValues } from "./mentor-request-fixtures.js";
 
 const review = { usefulness: "5", clarity: "4", responsiveness: "5" };
@@ -256,6 +262,13 @@ test("simulate-session-held holds advisory check-ins one at a time and opens the
   assert.equal(room.cycle.phase, "review");
   assert.ok(room.milestones.checkins.me && room.milestones.checkins.partner);
   assert.equal(mentorshipStage(room).label, "Check-ins (4 of 4)");
+  assert.equal(mentorshipStageText(room), "Cycle review pending");
+  const pending = stageMarks(room).find((mark) => mark.current);
+  assert.equal(pending.label, "Cycle review");
+  assert.equal(pending.done, false);
+  const destination = progressNavigation(room).find((step) => step.current);
+  assert.equal(destination.target, "room-cycle");
+  assert.equal(destination.available, true);
   // Every check-in is held, so there is none left to simulate.
   assert.throws(
     () => act({ action: "simulate-session-held" }),
@@ -264,13 +277,14 @@ test("simulate-session-held holds advisory check-ins one at a time and opens the
 });
 
 test("simulate-cycle-review finishes Ongoing Advisory at Reviewed", (t) => {
-  const { run, act, roomId } = advisoryAtCycleReview(t);
+  const { run, act, roomId, view } = advisoryAtCycleReview(t);
   // The mentor reviews only after the founder, so reviews stay blind.
   assert.throws(
     () => act({ action: "simulate-cycle-review" }),
     (error) => error.status === 409,
   );
   act({ form: "cycle-review", values: { ...review, note: "Good cycle." } });
+  assert.equal(mentorshipStageText(view()), "Cycle review pending");
   act({ action: "cycle-decision", values: { decision: "finish" } });
   const state = run({ action: "simulate-cycle-review" });
   const room = state.rooms[roomId];

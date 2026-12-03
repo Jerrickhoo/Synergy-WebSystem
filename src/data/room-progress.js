@@ -18,9 +18,38 @@ export function dealStageLabels(room) {
     "Matched",
     stage >= 2 ? "Terms agreed" : "Agreeing terms",
     "In progress",
-    room.type === "mentorship" ? "Completed" : "Launched",
+    "Work completed",
     "Reviewed",
   ];
+}
+
+export function dealMilestoneState(item, tasks = []) {
+  if (item.disputed) return "Disputed";
+  if (item.proposal) return "Change pending";
+  if (item.me && item.partner) return "Completed";
+  if (item.me) return "Awaiting partner confirmation";
+  if (item.partner) return "Needs your confirmation";
+  if (
+    item.attachment ||
+    item.evidenceItems?.length ||
+    tasks.some((task) => task.status === "doing" || task.status === "done")
+  )
+    return "In progress";
+  return "Not started";
+}
+
+export function nextDealDeadline(room) {
+  if (["launched", "reviewed", "cancelled"].includes(room.status)) return null;
+  return (
+    Object.entries(room.milestones || {})
+      .filter(([, item]) => item.dueDate && !(item.me && item.partner))
+      .sort(([, a], [, b]) => a.dueDate.localeCompare(b.dueDate))
+      .map(([id, item]) => ({
+        id,
+        title: item.title,
+        date: item.dueDate,
+      }))[0] || null
+  );
 }
 
 // { number, total, label, complete } with `number` counted from 1, and

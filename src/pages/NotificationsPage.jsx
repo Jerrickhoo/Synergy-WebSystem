@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import { useApp } from "../state/AppContext.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import SelectField from "../components/SelectField.jsx";
 import NotificationRow, {
   useUpdateClock,
 } from "../components/NotificationRow.jsx";
@@ -8,6 +9,10 @@ import {
   digestContent,
   groupNotifications,
   needsAction,
+  groupMessageNotifications,
+  unreadNotifications,
+  notificationType,
+  notificationTypes,
 } from "../data/notifications.js";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
@@ -105,6 +110,7 @@ function Digest({ items, prefs, now }) {
 export default function NotificationsPage() {
   const { state, onAction } = useApp();
   const [filter, setFilter] = useState("all");
+  const [type, setType] = useState("all");
   // Only animate the list after the founder switches filters, not on load.
   const [switched, setSwitched] = useState(false);
   const choose = (value) => {
@@ -116,12 +122,22 @@ export default function NotificationsPage() {
   // Updates shows what others did and what needs you. Your own actions are
   // in the Activity page's log.
   const others = (state.notifications || []).filter((item) => !item.self);
-  const items = others.filter((item) => !item.muted);
-  const unread = items.filter((item) => !item.read).length;
-  const actions = items.filter(needsAction);
-  const rest = items.filter((item) => !needsAction(item));
+  const items = others.filter(
+    (item) =>
+      !item.muted && (type === "all" || notificationType(item) === type),
+  );
+  const unread = unreadNotifications(items).length;
+  const grouped = groupMessageNotifications(items);
+  const actions = grouped.filter((item) => needsAction(item, state));
+  const visibleActions =
+    filter === "unread" ? actions.filter((item) => !item.read) : actions;
+  const rest = grouped.filter((item) => !needsAction(item, state));
   const groups = groupNotifications(
-    filter === "unread" ? rest.filter((item) => !item.read) : rest,
+    filter === "action"
+      ? []
+      : filter === "unread"
+        ? rest.filter((item) => !item.read)
+        : rest,
     now,
   );
   return (
@@ -150,20 +166,31 @@ export default function NotificationsPage() {
           </button>
         }
       />
-      {actions.length > 0 && (
-        <section className="update-group needs-you" aria-labelledby="needs-you">
-          <h2 id="needs-you">
-            Needs you <span className="update-count">{actions.length}</span>
-          </h2>
-          <div className="card update-list">
-            {actions.map((item) => (
-              <NotificationRow key={item.id} item={item} now={now} />
-            ))}
-          </div>
-        </section>
+      {filter === "all" && type === "all" && (
+        <Digest
+          items={others}
+          prefs={state.notificationPreferences}
+          now={now}
+        />
       )}
-      <Digest items={others} prefs={state.notificationPreferences} now={now} />
       <div className="updates-toolbar">
+        <div className="field notification-type-filter">
+          <label htmlFor="notification-type">Notification type</label>
+          <SelectField
+            id="notification-type"
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value);
+              setSwitched(true);
+            }}
+          >
+            {notificationTypes.map(([value, label]) => (
+              <option value={value} key={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+        </div>
         <div className="update-filters" role="group" aria-label="Update filter">
           <button
             className="btn"
@@ -171,6 +198,13 @@ export default function NotificationsPage() {
             onClick={() => choose("all")}
           >
             All
+          </button>
+          <button
+            className="btn"
+            aria-pressed={filter === "action"}
+            onClick={() => choose("action")}
+          >
+            Needs action ({actions.length})
           </button>
           <button
             className="btn"
@@ -195,14 +229,38 @@ export default function NotificationsPage() {
           <button
             className="btn"
             disabled={state.busy || !unread}
-            onClick={() => onAction({ action: "read-notifications" })}
+            onClick={() =>
+              onAction({
+                action: "read-notifications",
+                ids: items
+                  .filter(
+                    (item) => filter !== "action" || needsAction(item, state),
+                  )
+                  .map((item) => item.id),
+              })
+            }
           >
-            Mark all as read
+            {type === "all" && filter !== "action"
+              ? "Mark all as read"
+              : "Mark filtered as read"}
           </button>
         </div>
       </div>
+      {visibleActions.length > 0 && (
+        <section className="update-group needs-you" aria-labelledby="needs-you">
+          <h2 id="needs-you">
+            Needs action{" "}
+            <span className="update-count">{visibleActions.length}</span>
+          </h2>
+          <div className="card update-list">
+            {visibleActions.map((item) => (
+              <NotificationRow key={item.id} item={item} now={now} />
+            ))}
+          </div>
+        </section>
+      )}
       <div
-        key={filter}
+        key={`${filter}:${type}`}
         className={`update-feed ${switched ? "update-feed-enter" : ""}`}
       >
         {groups.length
@@ -216,18 +274,26 @@ export default function NotificationsPage() {
                 </div>
               </section>
             ))
-          : !actions.length && (
+          : !visibleActions.length && (
               <section className="card update-empty">
                 <Icon name="check" />
                 <h2>
-                  {filter === "unread"
-                    ? "You’re all caught up"
-                    : "No updates yet"}
+                  {filter === "action"
+                    ? "No actions waiting"
+                    : filter === "unread"
+                      ? "You’re all caught up"
+                      : type !== "all"
+                        ? "No updates of this type"
+                        : "No updates yet"}
                 </h2>
                 <p>
-                  {filter === "unread"
-                    ? "Every update has been read. Switch to All to revisit your activity."
-                    : "Requests, collaboration activity and reminders will appear here."}
+                  {filter === "action"
+                    ? "There is nothing requiring your action right now."
+                    : filter === "unread"
+                      ? "Every update has been read. Switch to All to revisit your activity."
+                      : type !== "all"
+                        ? "Choose another notification type or return to All types."
+                        : "Requests, collaboration activity and reminders will appear here."}
                 </p>
               </section>
             )}

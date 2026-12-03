@@ -643,6 +643,7 @@ test("partners request revised terms, set due dates, close a room and reconnect 
     values: terms,
   });
   await open(page, b, `rooms/${id}`);
+  await page.getByRole("tab", { name: /^(Terms|Agreement)$/ }).click();
   await page
     .getByText("Propose changes to these terms", { exact: true })
     .click();
@@ -656,6 +657,7 @@ test("partners request revised terms, set due dates, close a room and reconnect 
   ).toHaveCount(0);
   const requester = await context.newPage();
   await open(requester, a, `rooms/${id}`);
+  await requester.getByRole("tab", { name: /^(Terms|Agreement)$/ }).click();
   await requester
     .getByRole("button", { name: "Agree to reopen terms" })
     .click();
@@ -666,6 +668,7 @@ test("partners request revised terms, set due dates, close a room and reconnect 
   await page.getByRole("button", { name: /^Send for / }).click();
   const other = await context.newPage();
   await open(other, a, `rooms/${id}`);
+  await other.getByRole("tab", { name: /^(Terms|Agreement)$/ }).click();
   await other.getByRole("button", { name: "Accept these terms" }).click();
   await requester.close();
   await expect(page.getByText("Agreed by both", { exact: true })).toBeVisible();
@@ -953,6 +956,7 @@ test("shared terms preserve dirty drafts through remote edits and navigation", a
 }) => {
   const { a, b, id } = await pair(request);
   await open(page, a, `rooms/${id}`);
+  await page.getByRole("tab", { name: "Terms", exact: true }).click();
   await page
     .getByLabel("Shared goal", { exact: true })
     .fill("My unsaved draft");
@@ -971,6 +975,7 @@ test("shared terms preserve dirty drafts through remote edits and navigation", a
     page.getByRole("button", { name: "Save draft", exact: true }),
   ).toBeDisabled();
   await page.reload();
+  await page.getByRole("tab", { name: "Terms", exact: true }).click();
   await expect(page.getByLabel("Shared goal", { exact: true })).toHaveValue(
     "My unsaved draft",
   );

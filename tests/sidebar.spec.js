@@ -92,10 +92,22 @@ for (const role of ["founder", "mentor"]) {
     await page.setViewportSize(desktop);
     await open(page, account);
     const pages = role === "mentor" ? mentorPages : founderPages;
-    // No toggle button any more: the edge is the control.
-    await expect(
-      page.getByRole("button", { name: /(Collapse|Expand) sidebar/ }),
-    ).toHaveCount(0);
+    const toggle = page.getByRole("button", {
+      name: "Collapse sidebar",
+      exact: true,
+    });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.click();
+    const expand = page.getByRole("button", {
+      name: "Expand sidebar",
+      exact: true,
+    });
+    await expect(expand).toBeVisible();
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expand.focus();
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(handle(page)).toHaveAttribute("aria-valuetext", "Expanded");
     await expect(handle(page)).toHaveAttribute(
       "aria-controls",

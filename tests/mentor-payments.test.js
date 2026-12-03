@@ -729,6 +729,53 @@ test("confirm delivery completes the normal async feedback milestone", (t) => {
 
 // D9 (QA run, Nov 30): a session moved to within the hour got three
 // reminders at once, one saying it "starts tomorrow".
+test("starting-now reminders reach both roles once per scheduled start and disappear after rescheduling", (t) => {
+  const s = fixture(t),
+    id = s.connect();
+  s.pay(id);
+  s.roomAct(s.mentor, id, "confirm-goal");
+  s.act(s.founder, {
+    form: "schedule",
+    activeRoomId: id,
+    values: {
+      date: "2031-03-04",
+      time: "10:00",
+      timeZone: "Asia/Manila",
+      durationMinutes: 60,
+    },
+  });
+  const starts = Date.parse("2031-03-04T02:00:00Z");
+  const notices = (person) =>
+    s
+      .view(person)
+      .notifications.filter(
+        (item) => item.kind === "session-started" && item.roomId === id,
+      );
+  s.clock.value = starts - 1000;
+  assert.equal(notices(s.founder).length, 0);
+  s.clock.value = starts;
+  for (const person of [s.founder, s.mentor]) {
+    const [notice] = notices(person);
+    assert.ok(notice);
+    assert.match(notice.text, /It's time for your session with/);
+    assert.equal(notice.tab, "schedule");
+    assert.equal(notice.sessionAt, new Date(starts).toISOString());
+    assert.equal(notices(person)[0].id, notice.id);
+  }
+  // A session may only be moved before it starts. Rewind the test clock
+  // to exercise that alternative timeline, then reach the old start again.
+  s.clock.value = starts - 1000;
+  s.roomAct(s.founder, id, "reschedule-session", {
+    scheduleIndex: 0,
+    date: "2031-03-05",
+    time: "10:00",
+    timeZone: "Asia/Manila",
+  });
+  s.clock.value = starts;
+  assert.equal(notices(s.founder).length, 0);
+  assert.equal(notices(s.mentor).length, 0);
+});
+
 test("a session within the hour gets one reminder, worded for when it starts", (t) => {
   const s = fixture(t),
     id = s.connect();

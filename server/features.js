@@ -391,11 +391,27 @@ export function createFeatures({
         if (session.cancelledAt || session.outcome) continue;
         const starts = scheduleInstant(session).getTime();
         const ends = starts + session.durationMinutes * 60000;
-        const base = `${room.id}:${session.id || index}`;
+        const base = `${room.id}:${session.id || index}:${starts}`;
         const sessionLink = {
           tab: "schedule",
           sessionAt: new Date(starts).toISOString(),
         };
+        if (time >= starts && time < ends) {
+          const partner = accountById(room.partnerAccountId);
+          const name = partner
+            ? (room.partnerRole === "founder" &&
+                partner.state.profiles.founder?.startupName) ||
+              partner.state.accountName
+            : "your collaborator";
+          add(
+            `session-started:${base}`,
+            `It's time for your session with ${name}.`,
+            room.id,
+            "session-started",
+            undefined,
+            { ...sessionLink, sessionEndsAt: new Date(ends).toISOString() },
+          );
+        }
         // A session booked or moved to within the hour gets the one-hour
         // reminder alone. A 24-hour reminder already shown stays in Updates.
         // A session within 24 hours may still be today, so no "tomorrow" (D9).
@@ -557,6 +573,7 @@ export function createFeatures({
                 "payment-dispute",
                 "request-expiring",
                 "session-reminder",
+                "session-started",
                 "attendance-needed",
                 "session-disputed",
                 "accepted",
@@ -595,6 +612,7 @@ export function createFeatures({
           category: group,
           muted,
           digested,
+          readByUser: read.has(item.id),
           read:
             read.has(item.id) ||
             Boolean(item.self) ||
@@ -1774,7 +1792,11 @@ export function createFeatures({
         };
     } else if (input.action === "read-notifications") {
       const ids = state.notifications
-        .filter((item) => !input.id || item.id === input.id)
+        .filter((item) =>
+          Array.isArray(input.ids)
+            ? input.ids.includes(item.id)
+            : !input.id || item.id === input.id,
+        )
         .map((item) => item.id);
       account.readNotifications = [
         ...new Set([...(account.readNotifications || []), ...ids]),

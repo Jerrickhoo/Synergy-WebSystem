@@ -85,6 +85,21 @@ export const sessionMilestone = (room) =>
     roomFormat(room) === "ongoing-advisory" ? "checkins" : "held"
   ];
 export const mentorSessions = (room) => sessionMilestone(room)?.schedules || [];
+export function advisoryCheckInsResolved(room) {
+  const sessions = mentorSessions(room);
+  return (
+    roomFormat(room) === "ongoing-advisory" &&
+    room.cycle?.phase === "active" &&
+    Boolean(room.cycle.confirmedAt) &&
+    sessions.length > 0 &&
+    sessions.every(
+      (session) =>
+        session.outcome !== "disputed" &&
+        (Boolean(session.cancelledAt) ||
+          resolvedOutcomes.includes(session.outcome)),
+    )
+  );
+}
 export function followupEngagement(room) {
   if (room.mentorship?.followup) return room.mentorship;
   return room.mentorship?.history?.findLast((entry) => entry.followup);
@@ -289,12 +304,29 @@ export function migrateMentorship(room, now = Date.now()) {
 // Progress marks, read the same way as a Deal Room's: the last stage reached
 // is current and the ones before it are done. Stage names are past tense
 // ("Goal Confirmed"), so a stage still ahead is never highlighted. The one
-// exception is "Awaiting payment", which names the wait itself. A finished or
+// exceptions are "Awaiting payment" and "Cycle review", which name pending
+// actions rather than completed work. A finished or
 // closed room marks every stage it reached as done and has no current step.
+export function cycleReviewPending(room) {
+  return (
+    roomFormat(room) === "ongoing-advisory" &&
+    room.cycle?.phase === "review" &&
+    !["reviewed", "cancelled"].includes(room.status) &&
+    !room.cycle.reviewWindowClosed &&
+    Object.keys(room.cycle.reviews || {}).length < 2
+  );
+}
+
 export function stageMarks(room) {
   const { stages, index } = mentorshipStage(room);
   const finished = ["reviewed", "cancelled"].includes(room.status);
-  const at = stages[index + 1] === "Awaiting payment" ? index + 1 : index;
+  const pendingCycleReview = cycleReviewPending(room);
+  if (pendingCycleReview) stages[4] = "Cycle review";
+  const at = pendingCycleReview
+    ? 4
+    : stages[index + 1] === "Awaiting payment"
+      ? index + 1
+      : index;
   return stages.map((label, position) => ({
     label,
     done: finished ? position <= index : position < at,
@@ -302,8 +334,8 @@ export function stageMarks(room) {
   }));
 }
 
-// `index` is the last stage reached; the next one (if any) is current.
-// `label` names where the mentorship stands for lists.
+// `index` is the last stage reached. stageMarks separately highlights
+// pending actions such as cycle review; the text presentation names that wait.
 export function mentorshipStage(room) {
   const format = roomFormat(room);
   const complete = (id) =>
@@ -312,8 +344,13 @@ export function mentorshipStage(room) {
     (session) => session.outcome === "held",
   ).length;
   const checkIns = room.cycle?.checkIns || mentorSessions(room).length;
+  const canceled = mentorSessions(room).filter(
+    (session) => session.cancelledAt,
+  ).length;
   const checkInLabel = checkIns
-    ? `Check-ins (${held} of ${checkIns})`
+    ? canceled
+      ? `Check-ins (${held} held, ${canceled} canceled)`
+      : `Check-ins (${held} of ${checkIns})`
     : "Check-ins";
   const stages = {
     "quick-ask": ["Requested", "Accepted", "Delivered", "Reviewed"],
@@ -356,6 +393,7 @@ export function mentorshipStage(room) {
           : 1;
   else if (complete(deliveredMilestone(room))) index = 2;
   if (room.status === "reviewed") index = stages.length - 1;
+  if (index === 4 && cycleReviewPending(room)) stages[4] = "Cycle review";
   if (room.payment?.status === "due" && !room.payment.upgrade) {
     // Payment is a step still ahead: Accepted is the last one reached.
     stages.splice(2, 0, "Awaiting payment");
@@ -378,6 +416,7 @@ export function mentorshipStage(room) {
 // The current stage in sentence case ("Goal confirmed"), wherever it is
 // read as text rather than as a step of the room's stage list.
 export function mentorshipStageText(room) {
+  if (cycleReviewPending(room)) return "Cycle review pending";
   const { label } = mentorshipStage(room);
   return label.charAt(0) + label.slice(1).toLowerCase();
 }
@@ -526,6 +565,14 @@ export function mentorshipNextAction(room) {
       kind: "cycle",
       text: `Review mentorship cycle ${room.cycle.number}`,
       tab: "overview",
+    };
+  if (advisoryCheckInsResolved(room))
+    return {
+      mine: true,
+      text: "All check-ins are resolved. Review this cycle or reschedule canceled check-ins.",
+      action: "Review cycle options",
+      tab: "overview",
+      target: "room-cycle",
     };
   if (
     mentorSessions(room).some(

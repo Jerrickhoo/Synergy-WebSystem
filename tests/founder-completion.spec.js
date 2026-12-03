@@ -16,6 +16,21 @@ import { selectValue } from "./ui-helpers.js";
 test.setTimeout(60000);
 const audit = async (page) => {
   await expect(page.locator(".saving-indicator")).toHaveCount(0);
+  // Incoming cards may arrive during these multi-user flows. Check their
+  // settled colors rather than sampling a partially transparent slide-in.
+  await page.locator(".incoming-notification").evaluateAll((cards) =>
+    Promise.all(
+      cards.flatMap((card) =>
+        card
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation.effect?.getTiming().iterations !== Infinity,
+          )
+          .map((animation) => animation.finished.catch(() => {})),
+      ),
+    ),
+  );
   let previousColors;
   await expect
     .poll(
@@ -140,10 +155,7 @@ test("audit surfaces support axe and keyboard task cards, milestone menus, dialo
     values: { title: "Audit real task", status: "todo", priority: "normal" },
   });
   await open(page, a, `rooms/${id}`);
-  await page.getByRole("tab", { name: "Milestones", exact: true }).click();
-  const optional = page.getByText("Task board · optional room tool", {
-    exact: true,
-  });
+  const optional = page.getByRole("tab", { name: "Tasks", exact: true });
   await optional.focus();
   await page.keyboard.press("Enter");
   const card = page.getByRole("button", {
@@ -170,6 +182,7 @@ test("audit surfaces support axe and keyboard task cards, milestone menus, dialo
   await page.keyboard.press("Enter");
   await expect(status).toHaveText("In progress");
   await audit(page);
+  await page.getByRole("tab", { name: "Milestones", exact: true }).click();
   const milestone = page.locator(".milestone").first();
   const more = milestone.locator(".milestone-more > summary");
   await more.focus();
