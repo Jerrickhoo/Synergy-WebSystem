@@ -334,17 +334,19 @@ function ExchangeRoom() {
             name={mentoring ? "Mentorship progress" : "Deal Room progress"}
             className="stage-compact-dots"
           />
-          <ProgressNavigation
-            room={room}
-            onNavigate={(step) =>
-              step.review
-                ? onAction({ page: "review" })
-                : onAction({ action: "room-tab", tab: step.tab })
-            }
-          />
         </>
       )}
       <NowBar room={room} partnerName={partnerName} />
+      {room.status !== "cancelled" && (
+        <ProgressNavigation
+          room={room}
+          onNavigate={(step) =>
+            step.review
+              ? onAction({ page: "review" })
+              : onAction({ action: "room-tab", tab: step.tab })
+          }
+        />
+      )}
       {room.cycle && (
         <p className="cycle-status">
           Cycle {room.cycle.number} · Next session:{" "}

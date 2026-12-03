@@ -269,7 +269,7 @@ export default function NotificationSound() {
                 <button
                   type="button"
                   className="icon-btn incoming-notification-close"
-                  aria-label="Dismiss notification"
+                  aria-label="Dismiss incoming notification"
                   onClick={dismiss}
                 >
                   <Icon name="close" />

@@ -365,10 +365,7 @@
 .incoming-notification-slot {
   display: grid;
   grid-template-rows: 1fr;
-  opacity: 1;
-  transition:
-    grid-template-rows 260ms ease,
-    opacity 260ms ease;
+  transition: grid-template-rows 260ms ease;
 }
 .incoming-notification-clip {
   min-height: 0;
@@ -376,21 +373,17 @@
 }
 .incoming-notification-slot.is-leaving {
   grid-template-rows: 0fr;
-  opacity: 0;
 }
 .incoming-notification-slot.is-leaving .incoming-notification {
   animation: none;
   transform: translateX(110%);
-  opacity: 0;
 }
 @keyframes notification-slide-in {
   from {
     transform: translateX(110%);
-    opacity: 0;
   }
   to {
     transform: translateX(0);
-    opacity: 1;
   }
 }
 .incoming-notification {
@@ -406,9 +399,7 @@
   overflow-wrap: anywhere;
   margin-bottom: 10px;
   animation: notification-slide-in 260ms ease-out both;
-  transition:
-    transform 260ms ease-in,
-    opacity 260ms ease-in;
+  transition: transform 260ms ease-in;
 }
 .incoming-notification p {
   margin: 4px 0 0;
@@ -487,7 +478,7 @@
   border: 0;
   border-radius: 8px;
   background: color-mix(in srgb, var(--brand) 9%, var(--paper));
-  color: var(--brand);
+  color: var(--green-dark);
   font: inherit;
   font-size: 12px;
   font-weight: 600;

@@ -40,13 +40,11 @@ export default function ProgressNavigation({ room, onNavigate }) {
               </span>
               <span>{step.label}</span>
               {!step.available && <small>Locked</small>}
-              <span className="visually-hidden">
-                {step.done
-                  ? ", completed"
-                  : step.current
-                    ? ", current stage"
-                    : ", upcoming"}
-              </span>
+              {!step.current && (
+                <span className="visually-hidden">
+                  {step.done ? ", completed" : ", upcoming"}
+                </span>
+              )}
             </button>
           </li>
         ))}

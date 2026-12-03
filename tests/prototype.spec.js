@@ -783,7 +783,11 @@ test("a founder request shows inline errors, keeps its draft and reaches a revie
   ).toHaveAttribute("aria-selected", "true");
   await page.getByLabel("Deck").fill("https://example.com/deck");
   await page.getByRole("button", { name: "Share preparation" }).click();
-  await expect(page.getByText("Prep shared", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator("#room-prep strong")
+      .filter({ hasText: /^Preparation shared$/ }),
+  ).toBeVisible();
   await expect(nextStep.locator(".section-eyebrow")).toHaveText("Up next");
   await expect(nextStep.locator("strong")).toHaveText(
     /^Session booked for \w{3}, \w{3} \d+ · /,
@@ -807,7 +811,11 @@ test("a founder request shows inline errors, keeps its draft and reaches a revie
   ).toHaveText("Session Held");
   // Once the session is held, shared prep stays readable but not editable,
   // so the follow-up is the only next step on the page.
-  await expect(page.getByText("Prep shared", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator("#room-prep strong")
+      .filter({ hasText: /^Preparation shared$/ }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Share preparation" }),
   ).toHaveCount(0);

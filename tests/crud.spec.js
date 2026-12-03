@@ -63,10 +63,8 @@ test("a founder adds, edits, moves and deletes a task, each on its own REST rout
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.locator(".task-editor")).toHaveCount(0);
   await page.reload();
-  // The board is an optional tool under Milestones, closed on a fresh load.
-  await page
-    .getByText("Task board · optional room tool", { exact: true })
-    .click();
+  // A fresh room opens on Overview; the board has its own Tasks tab.
+  await page.getByRole("tab", { name: "Tasks", exact: true }).click();
   const renamed = card("Draft the student interview script");
   await expect(renamed).toBeVisible();
   await expect(
