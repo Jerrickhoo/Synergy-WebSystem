@@ -1529,13 +1529,13 @@ export default function MentorshipRoom({ room }) {
             {next.review && (
               <button
                 className={
-                  room.review.me || room.review.windowClosed
+                  next.done || room.review.me || room.review.windowClosed
                     ? "btn"
                     : "btn primary"
                 }
                 onClick={() => onAction({ page: "review" })}
               >
-                {room.review.me || room.review.windowClosed
+                {next.done || room.review.me || room.review.windowClosed
                   ? "Read reviews"
                   : "Write review"}
               </button>
@@ -1855,7 +1855,7 @@ export default function MentorshipRoom({ room }) {
       </div>
       {partner && (
         <details className="room-safety section-gap">
-          <summary>Safety</summary>
+          <summary>Safety and room controls</summary>
           <p className="field-help">
             Report a concern privately to moderators, or block further contact.
             Reporting does not block.

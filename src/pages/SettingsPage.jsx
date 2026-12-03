@@ -303,15 +303,10 @@ export default function SettingsPage() {
       {label}
     </label>
   );
-  const showPayments =
-    state.role === "mentor" || (state.paymentRecords || []).length > 0;
   // The page's sections, in order, for the menu beside them.
   const sections = [
     state.role === "mentor" && ["settings-mentoring", "Mentoring"],
-    showPayments && [
-      "settings-payouts",
-      state.role === "mentor" ? "Payouts" : "Payments",
-    ],
+    ["settings-payouts", state.role === "mentor" ? "Payouts" : "Payments"],
     ["settings-notifications", "Notifications"],
     ["settings-profiles", "Profiles"],
     ["settings-appearance", "Appearance"],
@@ -555,9 +550,9 @@ export default function SettingsPage() {
                   ))
                 ) : (
                   <p className="muted">
-                    No one is blocked. To block someone, open Safety in your
-                    room with them, or choose Block this collaborator on their
-                    request.
+                    No one is blocked. To block someone, open Safety and room
+                    controls in your room with them, or choose Block this
+                    collaborator on their request.
                   </p>
                 )}
               </section>

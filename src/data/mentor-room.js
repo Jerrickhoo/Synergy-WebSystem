@@ -521,6 +521,8 @@ export function closedRoomText(room) {
 }
 
 export function mentorshipNextAction(room) {
+  if (room.status === "cancelled")
+    return { done: true, text: closedRoomText(room), tab: "overview" };
   const followup = followupEngagement(room)?.followup;
   if (
     followup?.availableAt &&
@@ -535,8 +537,6 @@ export function mentorshipNextAction(room) {
       tab: "overview",
       target: "room-followup",
     };
-  if (room.status === "cancelled")
-    return { done: true, text: closedRoomText(room), tab: "overview" };
   if (room.status === "reviewed")
     return {
       done: true,

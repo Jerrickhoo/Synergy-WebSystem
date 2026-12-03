@@ -64,9 +64,10 @@ export function roomStep(room) {
     const index =
       current >= 0
         ? current
-        : marks.every((mark) => mark.done)
-          ? marks.length - 1
-          : 0;
+        : Math.max(
+            0,
+            marks.findLastIndex((mark) => mark.done),
+          );
     return {
       number: index + 1,
       total: marks.length,

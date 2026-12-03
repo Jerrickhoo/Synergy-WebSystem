@@ -45,7 +45,11 @@ export default function FloatingChat() {
     onAction({ action: "floating-chat", open: true, id });
   const minimize = () => {
     onAction({ action: "floating-chat", open: false, id: selected?.id });
-    launcher.current?.focus();
+    const mobile = matchMedia("(max-width: 760px)").matches;
+    (mobile
+      ? document.querySelector(".mobile-conversations")
+      : launcher.current
+    )?.focus();
   };
   useEffect(() => {
     if (open)
@@ -63,6 +67,7 @@ export default function FloatingChat() {
     <>
       {open && (
         <section
+          id="floating-chat-panel"
           className="floating-chat-panel"
           ref={root}
           role="region"
@@ -167,7 +172,9 @@ export default function FloatingChat() {
                       </small>
                       <span className="floating-chat-preview">
                         {last
-                          ? `${last.who === "me" ? "You: " : ""}${last.text}`
+                          ? `${last.who === "me" ? "You" : last.name || partner?.name || "Collaborator"}: ${last.text || ""}`
+                              .replace(/\s+/g, " ")
+                              .trim()
                           : "Start a conversation"}
                       </span>
                       {last?.timestamp && (
@@ -195,6 +202,7 @@ export default function FloatingChat() {
         className="floating-chat-launcher"
         aria-label={`Conversations${unread.length ? `, ${unread.length} unread` : ""}`}
         aria-expanded={open}
+        aria-controls="floating-chat-panel"
         onClick={() => (open ? minimize() : show(state.floatingChatRoomId))}
       >
         <Icon name="chat" />

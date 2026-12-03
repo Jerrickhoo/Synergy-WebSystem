@@ -45,6 +45,7 @@ export default function RoomsPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("active");
+  const [compact, setCompact] = useState(false);
   const rooms = Object.values(state.rooms).filter(
     (room) => room.role === state.role,
   );
@@ -161,6 +162,14 @@ export default function RoomsPage() {
       <p className="muted rooms-count" role="status">
         {visibleRooms.length} {visibleRooms.length === 1 ? "room" : "rooms"}
       </p>
+      <button
+        type="button"
+        className="btn small rooms-density"
+        aria-pressed={compact}
+        onClick={() => setCompact((value) => !value)}
+      >
+        Compact view
+      </button>
       {!visibleRooms.length && (
         <section className="card clean-empty-state">
           <h2>
@@ -184,7 +193,7 @@ export default function RoomsPage() {
           </button>
         </section>
       )}
-      <div className="grid room-list">
+      <div className={`grid room-list${compact ? " room-list-compact" : ""}`}>
         {visibleRooms.map((room) => {
           const partner = partnerOf(room);
           const step = roomStep(room);
@@ -263,7 +272,7 @@ export default function RoomsPage() {
                 </p>
                 {step && (
                   <p className="room-step" aria-hidden="true">
-                    Step {step.number} of {step.total}
+                    Step {step.number} of {step.total}: {step.label}
                   </p>
                 )}
                 {step && (

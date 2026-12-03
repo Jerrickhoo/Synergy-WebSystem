@@ -218,6 +218,9 @@
   box-shadow: var(--shadow-raised);
   cursor: pointer;
 }
+.mobile-workspace-tools {
+  display: none;
+}
 .floating-chat-launcher:focus-visible {
   outline: 3px solid var(--control-focus);
   outline-offset: 3px;
@@ -295,10 +298,13 @@
   min-width: 0;
 }
 .floating-chat-preview {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--muted);
   max-width: 260px;
 }
@@ -331,8 +337,20 @@
 }
 @media (max-width: 760px) {
   .floating-chat-launcher {
-    bottom: calc(84px + env(safe-area-inset-bottom));
-    right: 16px;
+    display: none;
+  }
+  .topbar .topbar-tour {
+    display: none;
+  }
+  .mobile-workspace-tools {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .mobile-workspace-tools .btn {
+    min-height: 44px;
   }
   .floating-chat-panel {
     inset: 12px 12px calc(12px + env(safe-area-inset-bottom));
@@ -2227,6 +2245,39 @@ main,
 .room-list {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+.rooms-density {
+  margin-bottom: 16px;
+}
+.room-list.room-list-compact {
+  gap: 8px;
+}
+.room-list-compact .room-list-card {
+  padding: 16px;
+}
+.room-list-compact .room-list-card > p {
+  margin-top: 8px;
+}
+.room-list-compact .step-dots {
+  display: none;
+}
+.room-stage-summary {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-left: 3px solid var(--brand);
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+.room-stage-summary span {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+@media (max-width: 760px) {
+  .room-safety-label-detail {
+    display: none;
+  }
 }
 .room-list-card {
   padding: 24px;

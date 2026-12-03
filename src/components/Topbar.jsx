@@ -12,6 +12,13 @@ export default function Topbar() {
   const headerRef = useRef(null);
   const actionsRef = useRef(null);
   const unread = unreadNotifications(state.notifications).length;
+  const unreadMessages = (state.notifications || []).filter(
+    (item) =>
+      !item.self &&
+      !item.muted &&
+      !item.read &&
+      (item.tab === "chat" || item.kind === "message"),
+  ).length;
   return (
     <header ref={headerRef} className="topbar simple-topbar">
       <button
@@ -101,6 +108,35 @@ export default function Topbar() {
             <strong>{model.roleName()}</strong>
             <span>{model.roleLabel()}</span>
           </span>
+        </button>
+      </div>
+      <div className="mobile-workspace-tools">
+        <button
+          type="button"
+          className="btn small mobile-conversations"
+          aria-label={`Conversations${unreadMessages ? `, ${unreadMessages} unread` : ""}`}
+          aria-expanded={Boolean(state.floatingChatOpen)}
+          aria-controls="floating-chat-panel"
+          onClick={() =>
+            onAction({
+              action: "floating-chat",
+              open: !state.floatingChatOpen,
+              id: state.floatingChatRoomId,
+            })
+          }
+        >
+          <Icon name="chat" /> Conversations
+          {unreadMessages > 0 && (
+            <span className="floating-chat-count">{unreadMessages}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          aria-label="Quick tour"
+          onClick={() => onAction({ action: "open-tour" })}
+        >
+          <Icon name="help" /> Quick tour
         </button>
       </div>
     </header>

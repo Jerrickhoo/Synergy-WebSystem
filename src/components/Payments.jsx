@@ -71,6 +71,19 @@ export const paymentStatusText = {
   lapsed: "Checkout expired",
 };
 const statusText = (status) => paymentStatusText[status] || status;
+const paymentExplanation = {
+  due: "Payment is required before this mentorship can proceed.",
+  held: "Payment was received and is held by the provider until the mentorship outcome is resolved.",
+  released:
+    "Payment has been released to the mentor. No further payment is needed.",
+  refunded: "This payment has been refunded. No further payment is needed.",
+  "partially-refunded":
+    "Part of this payment has been refunded. See Payment history for the recorded changes.",
+  disputed:
+    "This payment is under review. A moderator must resolve the dispute before funds can be released or refunded.",
+  lapsed:
+    "The checkout deadline passed. This payment can no longer be completed; check the room for its closure details.",
+};
 
 export function CheckoutPanel({ room }) {
   const { state, onAction } = useApp();
@@ -85,6 +98,14 @@ export function CheckoutPanel({ room }) {
       <h2>Mentorship payment</h2>
       <p className="payment-amount">
         {priceLabel(payment.amount)} · {statusText(payment.status)}
+      </p>
+      <p>
+        {payment.failedAt && payment.status === "due"
+          ? founder
+            ? "The last payment attempt failed. Retry payment to continue; the payment is still due."
+            : "The founder's last payment attempt failed. Waiting for them to retry before the mentorship can proceed."
+          : paymentExplanation[payment.status] ||
+            "Check Payment history for the latest recorded payment information."}
       </p>
       {payment.status === "due" && (
         <p>Complete by {formatDateTime(payment.dueBy)}.</p>
@@ -196,8 +217,6 @@ export function PaymentSettings() {
     link.click();
     URL.revokeObjectURL(link.href);
   }
-  // A founder with no payments yet would see only the heading.
-  if (state.role !== "mentor" && !records.length) return null;
   return (
     <section
       id="settings-payouts"
@@ -205,6 +224,13 @@ export function PaymentSettings() {
       className="card panel settings-section payment-settings"
     >
       <h2>{state.role === "mentor" ? "Payouts" : "Payments"}</h2>
+      {!records.length && (
+        <p className="muted">
+          {state.role === "mentor"
+            ? "No payout activity yet. Payments from paid mentorships will appear here; free mentorships do not create payment records."
+            : "No payments yet. Payments for paid mentorships will appear here; free mentorships do not require checkout."}
+        </p>
+      )}
       {state.role === "mentor" && (
         <>
           <p>

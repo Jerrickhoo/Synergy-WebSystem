@@ -255,7 +255,10 @@ export default function ReviewPage() {
 function MentorshipReview({ room, partnerName }) {
   const { state, onSubmit, onAction } = useApp();
   const review = room.review;
-  const released = review.windowClosed || (review.me && review.partner);
+  const released =
+    room.status === "reviewed" ||
+    review.windowClosed ||
+    (review.me && review.partner);
   const categories = reviewCategories(room);
   const open = Boolean(room.mentorship.reviewOpenedAt);
   return (
@@ -272,13 +275,20 @@ function MentorshipReview({ room, partnerName }) {
           </button>
         }
       />
-      {!open && (
+      {room.status === "reviewed" && !review.me && !review.partner && (
+        <p>
+          This mentorship is complete. No final reviews are recorded for this
+          room.
+        </p>
+      )}
+      {!open && !released && (
         <p>
           The review opens once the response is delivered or the session is
           held.
         </p>
       )}
       {open &&
+        !released &&
         !review.me &&
         !review.windowClosed &&
         room.status !== "cancelled" && (

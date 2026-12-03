@@ -792,7 +792,7 @@ test("a founder request shows inline errors, keeps its draft and reaches a revie
   await expect(nextStep.locator("strong")).toHaveText(
     /^Session booked for \w{3}, \w{3} \d+ · /,
   );
-  await page.getByText("Safety", { exact: true }).click();
+  await page.getByText("Safety and room controls", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Report collaborator" }),
   ).toBeVisible();

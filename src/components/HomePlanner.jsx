@@ -225,7 +225,7 @@ export function HomeTasks({ rooms, nameOf, slots, extra = [] }) {
     <section className="card home-tasks" aria-labelledby="home-tasks-heading">
       <div className="home-tasks-head">
         <h2 id="home-tasks-heading">Your tasks</h2>
-        <GoogleSync tasks={tasks} nameOf={nameOf} />
+        <GoogleSync />
       </div>
       {tasks.length ? (
         <ul

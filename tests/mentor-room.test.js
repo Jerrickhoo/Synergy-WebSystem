@@ -5,8 +5,42 @@ import {
   migrateMentorship,
   requiredMentorActions,
   resolveAttendance,
+  mentorshipNextAction,
 } from "../src/data/mentor-room.js";
 import { mentorFormatIds } from "../src/data/mentor-formats.js";
+import { roomStep } from "../src/data/room-progress.js";
+
+test("a closed mentorship never requests an outstanding follow-up", () => {
+  const next = mentorshipNextAction({
+    status: "cancelled",
+    role: "founder",
+    mentorship: { followup: { availableAt: "2000-01-01T00:00:00Z" } },
+  });
+  assert.equal(next.done, true);
+  assert.equal(next.mine, undefined);
+  assert.equal(next.target, undefined);
+  assert.equal(next.text, "This mentorship is closed.");
+});
+
+test("a closed mentorship retains the last reached stage instead of resetting its counter", () => {
+  const room = {
+    type: "mentorship",
+    status: "in-progress",
+    terms: { draft: { format: "single-session" } },
+    milestones: { goal: { me: true, partner: true } },
+    mentorship: {},
+  };
+  const active = roomStep(room);
+  assert.equal(active.number, 3);
+  assert.equal(active.label, "Goal Confirmed");
+  const closed = roomStep({ ...room, status: "cancelled" });
+  assert.equal(closed.number, active.number);
+  assert.equal(closed.label, active.label);
+  assert.equal(closed.complete, false);
+  const reviewed = roomStep({ ...room, status: "reviewed" });
+  assert.equal(reviewed.number, reviewed.total);
+  assert.equal(reviewed.complete, true);
+});
 
 const since = Date.parse("2030-04-02T10:00:00Z");
 const hours = 3600000;

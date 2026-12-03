@@ -7,13 +7,35 @@ export default function ProgressNavigation({ room, onNavigate }) {
   const { state } = useApp();
   const [hint, setHint] = useState(null);
   const hintId = useId();
+  const steps = progressNavigation(room);
+  const current = steps.find((step) => step.current);
+  const upcoming = steps
+    .slice(steps.findIndex((step) => step.current) + 1)
+    .find((step) => !step.done);
   return (
     <div className="room-progress-navigation">
+      <p className="room-stage-summary">
+        <strong>
+          {room.status === "cancelled"
+            ? "Room closed"
+            : steps.every((step) => step.done)
+              ? "All stages complete"
+              : `Current stage: ${current?.label || "Collaboration"}`}
+        </strong>
+        {room.status !== "cancelled" && upcoming && (
+          <span>
+            Next stage: {upcoming.label}.{" "}
+            {upcoming.available
+              ? "Select the stage to view it."
+              : upcoming.reason}
+          </span>
+        )}
+      </p>
       <ol
         className={`stage-line interactive-stage-line${room.type === "mentorship" ? " mentor-stage-line" : ""}`}
         aria-label="Collaboration progress"
       >
-        {progressNavigation(room).map((step, index) => (
+        {steps.map((step, index) => (
           <li
             key={index}
             className={`stage${step.done ? " done" : ""}${step.current ? " current" : ""}`}

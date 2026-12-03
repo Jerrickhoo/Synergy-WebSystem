@@ -24,10 +24,16 @@ To work on the frontend against the live accounts, set `SYNERGY_API_TARGET=https
 
 1. In Google Cloud Console, create a project, enable the **Google Calendar API** and the **Google Tasks API**, and set up the OAuth consent screen (External, with the `calendar.events` and `tasks` scopes).
 2. While the app is in Testing, add each tester's Google account (including evaluators) under Test users. Unlisted accounts are refused until the app is verified by Google.
-3. Create an OAuth client ID of type **Web application** with these Authorized JavaScript origins: `https://synergy-websystem.onrender.com` and `http://localhost:5173`. No client secret is used.
+3. Create an OAuth client ID of type **Web application** with your exact app origins under Authorized JavaScript origins: `https://synergy-websystem.onrender.com` and the local URL you use. For the current local server, include `http://127.0.0.1:5177`. Hostnames and ports must match; `http://localhost:5173` is a separate origin. No client secret is used.
 4. Set `GOOGLE_CLIENT_ID` to that client ID on Render (and in a local `.env` when running the local API). Without it, the button explains that Google sync is not set up.
 
 The Content-Security-Policy in `server/start.js` allows Google's sign-in script (`accounts.google.com/gsi`) and API host (`www.googleapis.com`) for this.
+
+### Automatic sync and live testing
+
+On Home, choose **Connect Google** and grant Calendar and Tasks access. Automatic sync then runs after saved changes on any page while this tab remains open and authorized. Create a room task and schedule a meeting or mentorship session; check the Synergy task list in Google Tasks and the event in Google Calendar. Edit them and check the existing Google items update. Cancel the meeting and check its upcoming Google event is removed. Pause/resume controls and the last successful sync time remain on Home.
+
+This is one-way sync from Synergy to Google. Google edits are not imported into Synergy. Browser authorization is held in memory, so reloading the app or an expired Google grant requires **Reconnect Google**. The app never opens a consent popup automatically. If Google reports an origin error, add the exact URL origin above; if access is denied, check test-user access and that both APIs are enabled. Restart the local server after setting `GOOGLE_CLIENT_ID`; when using `SYNERGY_API_TARGET`, configure the client ID on that backend instead.
 
 ## Storage and operations
 

@@ -148,3 +148,52 @@ test("a task sent to Google Tasks gets no duplicate all-day event", () => {
     ["r1:session:0", "r1:milestone:scope", "r1:task:theirs"],
   );
 });
+
+test("account scopes never complete or delete another account's Google items", async () => {
+  const google = fakeGoogle();
+  const date = "2035-12-04";
+  await connectGoogle("client-id", "founder-a");
+  await syncGoogleTasks([taskA], { scope: "founder-a" });
+  await syncGoogleCalendar(
+    [{ id: "event-a", title: "First account", date }],
+    new Date("2035-12-01"),
+    { scope: "founder-a" },
+  );
+  await connectGoogle("client-id", "founder-b");
+  await syncGoogleTasks([taskB], { scope: "founder-b" });
+  await syncGoogleCalendar(
+    [{ id: "event-b", title: "Second account", date }],
+    new Date("2035-12-01"),
+    { scope: "founder-b" },
+  );
+  assert.equal(google.events.size, 2);
+  assert.equal(byTitle(google.tasks, "Send the deck").status, "needsAction");
+  await syncGoogleTasks([], { scope: "founder-b" });
+  await syncGoogleCalendar([], new Date("2035-12-01"), { scope: "founder-b" });
+  assert.equal(google.events.size, 1);
+  assert.equal([...google.events.values()][0].summary, "First account");
+  assert.equal(byTitle(google.tasks, "Send the deck").status, "needsAction");
+  await assert.rejects(
+    syncGoogleTasks([taskA], { scope: "founder-a" }),
+    /Reconnect/,
+  );
+});
+
+test("a replaced Google grant stops an in-flight sync before further writes", async () => {
+  const google = fakeGoogle();
+  const fetch = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  globalThis.fetch = async (...args) => {
+    await gate;
+    return fetch(...args);
+  };
+  await connectGoogle("client-id", "old-account");
+  const pending = syncGoogleTasks([taskA], { scope: "old-account" });
+  await connectGoogle("client-id", "new-account");
+  release();
+  await assert.rejects(pending, /expired/);
+  assert.equal(google.tasks.size, 0);
+});

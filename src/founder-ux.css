@@ -1777,12 +1777,14 @@ ol.stage-line {
   display: grid;
   justify-items: end;
   gap: 2px;
+  max-width: 360px;
 }
 .google-sync-button .icon {
   width: 16px;
   height: 16px;
 }
 .google-sync-status {
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -2429,6 +2431,16 @@ ol.stage-line {
 }
 .own-identity-copy .own-identity-verified {
   margin: var(--space-2) 0 0;
+}
+.own-identity-verified .badge-verified {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+  border-radius: var(--radius-md);
+}
+.own-identity-verified .badge-verified .icon {
+  flex-shrink: 0;
 }
 
 /* ------------------------------------------------------------------ */

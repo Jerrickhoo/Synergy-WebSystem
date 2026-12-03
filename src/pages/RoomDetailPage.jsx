@@ -241,7 +241,13 @@ function ExchangeRoom() {
               <Icon name="back" /> All rooms
             </button>
             <details className="room-more">
-              <summary className="btn">More</summary>
+              <summary className="btn" aria-label="Safety and room controls">
+                Safety
+                <span className="room-safety-label-detail">
+                  {" "}
+                  and room controls
+                </span>
+              </summary>
               <div className="room-more-menu">
                 <button
                   className="link-btn"

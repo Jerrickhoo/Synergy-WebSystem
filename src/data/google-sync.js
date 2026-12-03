@@ -18,6 +18,7 @@ const dayMs = 86400000;
 
 let loading = null;
 let token = null;
+let connectionVersion = 0;
 
 function loadScript() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
@@ -45,12 +46,15 @@ function loadScript() {
 // pop-up blockers let it through.
 export const preloadGoogle = () => loadScript().catch(() => {});
 
-export const googleConnected = () =>
-  Boolean(token && token.expiresAt > Date.now());
+export const googleConnected = (scope) =>
+  Boolean(
+    token && token.expiresAt > Date.now() && (!scope || token.scope === scope),
+  );
 
 // Opens Google's consent pop-up, or reuses a grant this browser already
 // gave without showing it again.
-export async function connectGoogle(clientId) {
+export async function connectGoogle(clientId, scope) {
+  const version = ++connectionVersion;
   if (!clientId)
     throw new Error(
       "Google Calendar and Tasks aren't set up on this server yet.",
@@ -62,6 +66,10 @@ export async function connectGoogle(clientId) {
       client_id: clientId,
       scope: googleScopes.join(" "),
       callback: (response) => {
+        if (version !== connectionVersion)
+          return reject(
+            new Error("The active account changed. Connect Google again."),
+          );
         if (response.error)
           return reject(
             new Error(
@@ -78,6 +86,7 @@ export async function connectGoogle(clientId) {
             ),
           );
         token = {
+          scope,
           value: response.access_token,
           expiresAt:
             Date.now() + (Number(response.expires_in) || 3600) * 1000 - 60000,
@@ -97,29 +106,38 @@ export async function connectGoogle(clientId) {
   });
 }
 
-export function disconnectGoogle() {
-  if (token) window.google?.accounts?.oauth2?.revoke?.(token.value);
+export function disconnectGoogle({ revoke = true } = {}) {
+  connectionVersion += 1;
+  if (token && revoke) window.google?.accounts?.oauth2?.revoke?.(token.value);
   token = null;
 }
 
-async function call(path, { method = "GET", body, query } = {}) {
-  if (!googleConnected())
-    throw new Error("Your Google sign-in expired. Sync again to reconnect.");
+async function call(
+  path,
+  { method = "GET", body, query, session = token } = {},
+) {
+  if (!session || token !== session || !googleConnected())
+    throw new Error(
+      "Your Google sign-in expired. Reconnect Google to resume automatic sync.",
+    );
   const url = new URL(path, api);
   for (const [key, value] of Object.entries(query || {}))
     if (value !== undefined && value !== "")
       url.searchParams.set(key, String(value));
   const response = await fetch(url, {
     method,
+    signal: AbortSignal.timeout(15000),
     headers: {
-      Authorization: `Bearer ${token.value}`,
+      Authorization: `Bearer ${session.value}`,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (response.status === 401) {
-    token = null;
-    throw new Error("Your Google sign-in expired. Sync again to reconnect.");
+    if (token === session) token = null;
+    throw new Error(
+      "Your Google sign-in expired. Reconnect Google to resume automatic sync.",
+    );
   }
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
@@ -132,11 +150,11 @@ async function call(path, { method = "GET", body, query } = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-async function pages(path, query) {
+async function pages(path, query, session = token) {
   const items = [];
   let pageToken;
   do {
-    const page = await call(path, { query: { ...query, pageToken } });
+    const page = await call(path, { query: { ...query, pageToken }, session });
     items.push(...(page?.items || []));
     pageToken = page?.nextPageToken;
   } while (pageToken);
@@ -162,28 +180,44 @@ const eventDay = (item) =>
     ? localDateKey(new Date(item.start.dateTime))
     : item.start?.date || "";
 
-async function synergyTaskList() {
-  const lists = await pages("/tasks/v1/users/@me/lists", { maxResults: 100 });
+async function synergyTaskList(session) {
+  const lists = await pages(
+    "/tasks/v1/users/@me/lists",
+    { maxResults: 100 },
+    session,
+  );
   const found = lists.find((list) => list.title === taskListTitle);
   if (found) return found.id;
   const created = await call("/tasks/v1/users/@me/lists", {
     method: "POST",
     body: { title: taskListTitle },
+    session,
   });
   return created.id;
 }
 
 // tasks: [{ id, title, due: "YYYY-MM-DD" | "", link }]
-export async function syncGoogleTasks(tasks) {
-  const list = await synergyTaskList();
+export async function syncGoogleTasks(tasks, { scope } = {}) {
+  if (!googleConnected(scope))
+    throw new Error("Reconnect Google to resume automatic sync.");
+  const session = token;
+  const send = (path, options) => call(path, { ...options, session });
+  const list = await synergyTaskList(session);
   const path = `/tasks/v1/lists/${encodeURIComponent(list)}/tasks`;
   const existing = new Map();
-  for (const item of await pages(path, {
-    maxResults: 100,
-    showCompleted: true,
-    showHidden: true,
-  })) {
+  const wantedIds = new Set(tasks.map((task) => task.id));
+  for (const item of await pages(
+    path,
+    {
+      maxResults: 100,
+      showCompleted: true,
+      showHidden: true,
+    },
+    session,
+  )) {
     const id = idFrom(item.notes);
+    const owner = item.notes?.match(/synergy-scope: (\S+)/)?.[1];
+    if (scope && owner !== scope && (owner || !wantedIds.has(id))) continue;
     if (id) existing.set(id, item);
   }
   const counts = { created: 0, updated: 0, completed: 0 };
@@ -192,14 +226,14 @@ export async function syncGoogleTasks(tasks) {
     open.add(task.id);
     const body = {
       title: task.title,
-      notes: `${task.link ? `Open in Synergy: ${task.link}\n` : ""}${idLine(task.id)}`,
+      notes: `${task.link ? `Open in Synergy: ${task.link}\n` : ""}${idLine(task.id)}${scope ? `\nsynergy-scope: ${scope}` : ""}`,
       status: "needsAction",
       due: task.due ? `${task.due}T00:00:00.000Z` : null,
     };
     const current = existing.get(task.id);
     if (!current) {
       if (!body.due) delete body.due;
-      await call(path, { method: "POST", body });
+      await send(path, { method: "POST", body });
       counts.created += 1;
       continue;
     }
@@ -213,7 +247,7 @@ export async function syncGoogleTasks(tasks) {
       current.status !== body.status ||
       current.notes !== body.notes
     ) {
-      await call(`${path}/${encodeURIComponent(current.id)}`, {
+      await send(`${path}/${encodeURIComponent(current.id)}`, {
         method: "PATCH",
         body,
       });
@@ -223,7 +257,7 @@ export async function syncGoogleTasks(tasks) {
   // A task that is no longer open in Synergy is ticked off in Google.
   for (const [id, item] of existing)
     if (!open.has(id) && item.status !== "completed") {
-      await call(`${path}/${encodeURIComponent(item.id)}`, {
+      await send(`${path}/${encodeURIComponent(item.id)}`, {
         method: "PATCH",
         body: { status: "completed", notes: `${item.notes}\n${closedLine}` },
       });
@@ -281,15 +315,30 @@ const sameEvent = (current, next) =>
     ? Date.parse(current.end.dateTime) === Date.parse(next.end.dateTime)
     : current.end?.date === next.end.date);
 
-export async function syncGoogleCalendar(events, now = new Date()) {
+export async function syncGoogleCalendar(
+  events,
+  now = new Date(),
+  { scope } = {},
+) {
+  if (!googleConnected(scope))
+    throw new Error("Reconnect Google to resume automatic sync.");
+  const session = token;
+  const send = (path, options) => call(path, { ...options, session });
   const path = "/calendar/v3/calendars/primary/events";
   const existing = new Map();
-  for (const item of await pages(path, {
-    privateExtendedProperty: "synergy=1",
-    maxResults: 250,
-    singleEvents: true,
-  })) {
+  const wantedIds = new Set(events.map((event) => event.id));
+  for (const item of await pages(
+    path,
+    {
+      privateExtendedProperty: "synergy=1",
+      maxResults: 250,
+      singleEvents: true,
+    },
+    session,
+  )) {
     const id = item.extendedProperties?.private?.synergyId;
+    const owner = item.extendedProperties?.private?.synergyScope;
+    if (scope && owner !== scope && (owner || !wantedIds.has(id))) continue;
     if (id && item.status !== "cancelled") existing.set(id, item);
   }
   const counts = { created: 0, updated: 0, removed: 0 };
@@ -297,12 +346,17 @@ export async function syncGoogleCalendar(events, now = new Date()) {
   for (const event of events) {
     wanted.add(event.id);
     const body = googleEvent(event);
+    if (scope) body.extendedProperties.private.synergyScope = scope;
     const current = existing.get(event.id);
     if (!current) {
-      await call(path, { method: "POST", body });
+      await send(path, { method: "POST", body });
       counts.created += 1;
-    } else if (!sameEvent(current, body)) {
-      await call(`${path}/${encodeURIComponent(current.id)}`, {
+    } else if (
+      !sameEvent(current, body) ||
+      current.description !== body.description ||
+      (scope && current.extendedProperties?.private?.synergyScope !== scope)
+    ) {
+      await send(`${path}/${encodeURIComponent(current.id)}`, {
         method: "PATCH",
         body,
       });
@@ -315,7 +369,7 @@ export async function syncGoogleCalendar(events, now = new Date()) {
   for (const [id, item] of existing) {
     if (wanted.has(id)) continue;
     if (eventDay(item) < today) continue;
-    await call(`${path}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+    await send(`${path}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
     counts.removed += 1;
   }
   return counts;
