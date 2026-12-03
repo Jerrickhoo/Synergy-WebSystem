@@ -398,7 +398,7 @@ ol.stage-line {
   font-size: var(--font-caption);
 }
 @media (max-width: 760px) {
-  .room-detail-page .page-header {
+  .room-detail-page .page-head {
     margin-bottom: 12px;
     gap: 8px;
   }
@@ -801,6 +801,10 @@ ol.stage-line {
   .match-preview .preview-footer {
     padding-top: 8px;
     margin-top: 4px;
+    order: -1;
+  }
+  .match-preview .preview-heading {
+    order: -2;
   }
   .discovery-page .discovery-sort {
     margin-top: 0;

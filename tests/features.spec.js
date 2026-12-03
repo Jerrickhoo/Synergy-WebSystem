@@ -680,7 +680,7 @@ test("partners request revised terms, set due dates, close a room and reconnect 
   await scope.getByLabel("Due date", { exact: true }).fill("2025-01-01");
   await scope.getByRole("button", { name: "Save date and owner" }).click();
   await expect(scope.getByText(/^Due .*2025/)).toBeVisible();
-  await page.getByText("More", { exact: true }).first().click();
+  await page.locator(".room-more > summary").click();
   await page.getByRole("button", { name: "Close this collaboration" }).click();
   await selectValue(page.getByLabel("Why are you closing it?"), "other");
   await page.getByLabel(/^Details/).fill("Changing priorities");

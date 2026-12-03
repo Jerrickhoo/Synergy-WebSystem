@@ -359,8 +359,8 @@ function Tour({ welcome = false }) {
     return () => document.removeEventListener("keydown", stop);
   }, [end]);
   useEffect(() => {
-    next.current?.focus({ preventScroll: true });
-  }, [index]);
+    if (!moving && !searching) next.current?.focus({ preventScroll: true });
+  }, [index, moving, searching]);
 
   // Tab stays within the card.
   const onKeyDown = (event) => {
@@ -473,6 +473,7 @@ function Tour({ welcome = false }) {
               <button
                 type="button"
                 className="btn small"
+                disabled={moving || searching}
                 onClick={() => setIndex((value) => value - 1)}
               >
                 Back
@@ -482,6 +483,7 @@ function Tour({ welcome = false }) {
               ref={next}
               type="button"
               className="btn primary small"
+              disabled={moving || searching}
               onClick={advance}
             >
               {step.welcome ? "Start the tour" : last ? "Finish" : "Next"}

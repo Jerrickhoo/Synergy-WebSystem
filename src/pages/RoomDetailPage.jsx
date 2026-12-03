@@ -271,6 +271,7 @@ function ExchangeRoom() {
           respond automatically after your actions so you can try every stage.
         </p>
       )}
+      <NowBar room={room} partnerName={partnerName} />
       <section className="room-banner">
         <div className="room-partners">
           <Avatar
@@ -342,7 +343,6 @@ function ExchangeRoom() {
           />
         </>
       )}
-      <NowBar room={room} partnerName={partnerName} />
       {room.status !== "cancelled" && (
         <ProgressNavigation
           room={room}
