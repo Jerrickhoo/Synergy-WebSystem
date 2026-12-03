@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ensureCycle, terminalStatuses } from "../src/data/collaboration.js";
 import { mentorFormat, canUpgrade } from "../src/data/mentor-formats.js";
 import { scheduleInstant } from "../src/data/selectors.js";
+import { validateSchedule } from "../src/state/validation.js";
 import {
   cyclePlan,
   mentorCommitments,
@@ -11,6 +12,7 @@ import {
 } from "../src/data/mentor-rules.js";
 import {
   appointment,
+  advisoryCheckInsResolved,
   attendanceReports,
   checkInsConfirmedText,
   dayMs,
@@ -47,6 +49,7 @@ export const mentorshipActions = new Set([
   "simulate-revisions",
   "simulate-check-in-proposal",
   "confirm-check-in-time",
+  "start-cycle-review",
   "report-attendance",
   "reschedule-session",
   "cancel-session",
@@ -616,11 +619,8 @@ export function createMentorshipRooms({
       timeZone,
       durationMinutes,
     };
-    const starts = scheduleInstant(schedule).getTime();
-    if (!Number.isFinite(starts) || starts <= now())
-      fail("Choose a time in the future.", 400, {
-        date: "Choose a date and time in the future.",
-      });
+    const errors = validateSchedule(schedule, new Date(now()));
+    if (Object.keys(errors).length) fail(Object.values(errors)[0], 400, errors);
     return appointment(schedule);
   }
 
@@ -1126,6 +1126,8 @@ export function createMentorshipRooms({
       if (role === "founder") info.founderTimeZone = schedule.timeZone;
       info.slotReleased = false;
       message = "Session scheduled.";
+      kind = "session-scheduled";
+      tab = "schedule";
       tab = "schedule";
     } else if (command === "report-attendance") {
       const { session } = referencedSession(room, input);
@@ -1178,6 +1180,7 @@ export function createMentorshipRooms({
         cancel(session, role, reason, Boolean(session.lateCancel));
         if (format !== "ongoing-advisory") info.slotReleased = true;
         kind = "cancelled";
+        tab = "schedule";
         message = `The session was cancelled. ${reason}`;
       } else {
         const schedule = makeSession(
@@ -1211,11 +1214,22 @@ export function createMentorshipRooms({
         }
         sessionMilestone(room).schedules[index] = schedule;
         kind = "rescheduled";
+        tab = "schedule";
         message = late
           ? "Session rescheduled. The change was recorded as a late cancellation."
           : "The session was rescheduled.";
       }
       tab = "schedule";
+    } else if (command === "start-cycle-review") {
+      need(
+        advisoryCheckInsResolved(room),
+        "Resolve or cancel every check-in before reviewing this cycle.",
+        409,
+      );
+      beginCycleReview(room);
+      message =
+        "Cycle review opened. Canceled check-ins remain recorded as canceled.";
+      tab = "overview";
     } else if (command === "propose-check-in-time") {
       // The founder proposes the regular time. (Nov 22, round 2) The mentor
       // can suggest another time instead of confirming, and then the founder
@@ -1283,6 +1297,7 @@ export function createMentorshipRooms({
         "Add your deck, metrics or links before sharing prep.",
       );
       message = "Session prep shared.";
+      kind = "prep-shared";
     } else if (command === "evidence") {
       requireRole("founder");
       need(
@@ -1304,6 +1319,7 @@ export function createMentorshipRooms({
         (info.prep ||= {}).sharedAt = stamp();
       }
       message = "Preparation material shared.";
+      kind = "prep-shared";
     } else if (command === "session-note") {
       const noteText = text(values, "text");
       need(noteText, "Enter a session note.");
@@ -1351,6 +1367,8 @@ export function createMentorshipRooms({
         recordSafety(account, role, flags, `note:${id}`, room.id);
       }
       message = "Session note saved.";
+      kind = "note-shared";
+      tab = "notes";
     } else if (command === "submit-followup") {
       requireRole("founder");
       const engagement = followupEngagement(room);

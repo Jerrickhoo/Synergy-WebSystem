@@ -1,4 +1,3 @@
-import { roomNextAction } from "../data/selectors.js";
 const paths = {
   home: "",
   discover: "matches",
@@ -111,8 +110,7 @@ export function applyRoute(state, route) {
     state.activeRoomId = route.id;
     const room = state.rooms?.[route.id];
     state.roomTab =
-      (room?.role === state.role && (route.tab || roomNextAction(room).tab)) ||
-      "terms";
+      (room?.role === state.role && (route.tab || "overview")) || "terms";
   }
   state.routePath = route.path;
 }

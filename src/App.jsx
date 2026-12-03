@@ -4,6 +4,8 @@ import { useApp } from "./state/AppContext.jsx";
 import { signedOutPages } from "./state/routes.js";
 import Login from "./components/Login.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import NotificationSound from "./components/NotificationSound.jsx";
+import FloatingChat from "./components/FloatingChat.jsx";
 import Topbar from "./components/Topbar.jsx";
 import AuthHeader from "./components/AuthHeader.jsx";
 import MobileMenu from "./components/MobileMenu.jsx";
@@ -275,6 +277,8 @@ export default function App() {
             id="app-shell"
             inert={state.moreOpen}
           >
+            <NotificationSound />
+            {!authPage && <FloatingChat key={state.accountId} />}
             {!authPage && <Sidebar />}
             <main id="main-content" tabIndex={-1} ref={mainRef}>
               {authPage ? <AuthHeader /> : <Topbar />}

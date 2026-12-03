@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useApp } from "../state/AppContext.jsx";
 import NotificationRow, { useUpdateClock } from "./NotificationRow.jsx";
 import Icon from "./Icon.jsx";
+import { groupMessageNotifications } from "../data/notifications.js";
 
 export default function NotificationPreview({ headerRef, actionsRef }) {
   const { state, onAction } = useApp();
@@ -76,9 +77,9 @@ export default function NotificationPreview({ headerRef, actionsRef }) {
       window.visualViewport?.removeEventListener("scroll", position);
     };
   }, [headerRef, actionsRef]);
-  const activity = (state.notifications || [])
-    .filter((item) => !item.self && !item.muted)
-    .slice(0, 6);
+  const activity = groupMessageNotifications(
+    (state.notifications || []).filter((item) => !item.self && !item.muted),
+  ).slice(0, 6);
   return createPortal(
     <section
       ref={ref}

@@ -26,6 +26,14 @@ import {
   validateTerms,
 } from "./validation.js";
 export function transition(state, payload) {
+  if (payload.action === "floating-chat") {
+    state.floatingChatOpen = Boolean(payload.open);
+    state.floatingChatRoomId =
+      payload.id && state.rooms[payload.id]?.role === state.role
+        ? payload.id
+        : null;
+    return;
+  }
   const {
     allPeople,
     roomTypeForPerson,
@@ -624,12 +632,11 @@ export function transition(state, payload) {
   } else if (action === "open-room") {
     state.activeRoomId = payload.id;
     state.page = payload.review ? "review" : "room-detail";
-    // Open on the tab that holds the next action rather than always on Terms.
+    // Rooms start with context; explicit task and notification links
+    // still open their section.
     const opened = state.rooms[payload.id];
     state.roomTab =
-      payload.tab ||
-      (opened?.role === state.role && roomNextAction(opened).tab) ||
-      "terms";
+      payload.tab || (opened?.role === state.role && "overview") || "terms";
   } else if (
     action === "simulate-response" ||
     action === "review-proposed-terms"

@@ -85,6 +85,21 @@ export const sessionMilestone = (room) =>
     roomFormat(room) === "ongoing-advisory" ? "checkins" : "held"
   ];
 export const mentorSessions = (room) => sessionMilestone(room)?.schedules || [];
+export function advisoryCheckInsResolved(room) {
+  const sessions = mentorSessions(room);
+  return (
+    roomFormat(room) === "ongoing-advisory" &&
+    room.cycle?.phase === "active" &&
+    Boolean(room.cycle.confirmedAt) &&
+    sessions.length > 0 &&
+    sessions.every(
+      (session) =>
+        session.outcome !== "disputed" &&
+        (Boolean(session.cancelledAt) ||
+          resolvedOutcomes.includes(session.outcome)),
+    )
+  );
+}
 export function followupEngagement(room) {
   if (room.mentorship?.followup) return room.mentorship;
   return room.mentorship?.history?.findLast((entry) => entry.followup);
@@ -312,8 +327,13 @@ export function mentorshipStage(room) {
     (session) => session.outcome === "held",
   ).length;
   const checkIns = room.cycle?.checkIns || mentorSessions(room).length;
+  const canceled = mentorSessions(room).filter(
+    (session) => session.cancelledAt,
+  ).length;
   const checkInLabel = checkIns
-    ? `Check-ins (${held} of ${checkIns})`
+    ? canceled
+      ? `Check-ins (${held} held, ${canceled} canceled)`
+      : `Check-ins (${held} of ${checkIns})`
     : "Check-ins";
   const stages = {
     "quick-ask": ["Requested", "Accepted", "Delivered", "Reviewed"],
@@ -347,13 +367,14 @@ export function mentorshipStage(room) {
           ? 2
           : 1;
   else if (format === "ongoing-advisory")
-    index = complete("progress")
-      ? 4
-      : room.cycle?.confirmedAt
-        ? 3
-        : complete("goals")
-          ? 2
-          : 1;
+    index =
+      complete("progress") || room.cycle?.phase === "review"
+        ? 4
+        : room.cycle?.confirmedAt
+          ? 3
+          : complete("goals")
+            ? 2
+            : 1;
   else if (complete(deliveredMilestone(room))) index = 2;
   if (room.status === "reviewed") index = stages.length - 1;
   if (room.payment?.status === "due" && !room.payment.upgrade) {
@@ -526,6 +547,14 @@ export function mentorshipNextAction(room) {
       kind: "cycle",
       text: `Review mentorship cycle ${room.cycle.number}`,
       tab: "overview",
+    };
+  if (advisoryCheckInsResolved(room))
+    return {
+      mine: true,
+      text: "All check-ins are resolved. Review this cycle or reschedule canceled check-ins.",
+      action: "Review cycle options",
+      tab: "overview",
+      target: "room-cycle",
     };
   if (
     mentorSessions(room).some(

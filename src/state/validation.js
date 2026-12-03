@@ -1,5 +1,5 @@
 import { profileKeys, scheduleInstant } from "../data/selectors.js";
-import { weeklySchedules } from "../data/planning.js";
+import { weeklySchedules, zonedDateKey } from "../data/planning.js";
 import { normalizeProfile, profileEntries } from "../data/profile-content.js";
 
 export const stages = ["idea", "pre-seed", "seed", "growth"];
@@ -142,8 +142,8 @@ export function validateSchedule(values, now = new Date()) {
     new Date(`${values.date}T00:00`).getDate() ===
       Number(values.date.slice(-2));
   const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(values.time || "");
-  if (!validDate || !validTime)
-    return { date: "Enter a valid session date and time." };
+  if (!validDate) return { date: "Enter a valid session date." };
+  if (!validTime) return { time: "Enter a valid session time." };
   const instant = scheduleInstant(values);
   if (Number.isNaN(instant.getTime()))
     return {
@@ -157,9 +157,16 @@ export function validateSchedule(values, now = new Date()) {
     return {
       time: "A weekly session falls in a clock-change gap. Choose another starting time.",
     };
-  return instant <= now
-    ? { date: "Choose a future session date and time." }
-    : {};
+  if (instant <= now) {
+    const today = zonedDateKey(
+      now,
+      values.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+    return values.date < today
+      ? { date: "Choose today or a future date." }
+      : { time: "Choose a future time." };
+  }
+  return {};
 }
 // A meeting is one session with an optional note for the collaborator.
 export function validateMeeting(values, now = new Date()) {

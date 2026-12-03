@@ -157,6 +157,34 @@ test("weekly sessions preserve local clock times and duration across daylight-sa
   );
 });
 
+test("schedule validation identifies the invalid field using the session timezone", () => {
+  // At 00:01 in PST, today's midnight belongs to the time field.
+  const now = new Date("2026-12-02T08:01:00Z");
+  const values = {
+    date: "2026-12-02",
+    time: "00:00",
+    timeZone: "America/Los_Angeles",
+  };
+  assert.deepEqual(validateSchedule(values, now), {
+    time: "Choose a future time.",
+  });
+  assert.deepEqual(validateSchedule({ ...values, time: "00:01" }, now), {
+    time: "Choose a future time.",
+  });
+  assert.deepEqual(validateSchedule({ ...values, time: "00:02" }, now), {});
+  assert.deepEqual(validateSchedule({ ...values, date: "2026-12-01" }, now), {
+    date: "Choose today or a future date.",
+  });
+  assert.deepEqual(validateSchedule({ ...values, time: "25:00" }, now), {
+    time: "Enter a valid session time.",
+  });
+  const beforeMidnight = new Date("2026-12-03T07:01:00Z");
+  assert.deepEqual(
+    validateSchedule({ ...values, time: "22:00" }, beforeMidnight),
+    { time: "Choose a future time." },
+  );
+});
+
 test("schedule validation rejects clock gaps, gaps later in a series and unsupported durations", () => {
   const now = new Date("2026-01-01T00:00:00Z");
   const gap = {

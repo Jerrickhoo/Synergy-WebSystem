@@ -5,7 +5,12 @@ import ReportCollaborator from "./ReportCollaborator.jsx";
 import Avatar from "../components/Avatar.jsx";
 import { formatDateTime } from "../data/dates.js";
 import { accountVerified, personVerified } from "../data/collaboration.js";
-export default function ChatPanel({ room }) {
+export default function ChatPanel({
+  room,
+  floating = false,
+  draft,
+  onDraftChange,
+}) {
   const { onSubmit, onAction, state, model } = useApp();
   const chatError =
     state.formErrors?.scope === "chat-form" && state.formErrors.fields.message;
@@ -15,6 +20,11 @@ export default function ChatPanel({ room }) {
   const messagesRef = useRef(null);
   const previousCount = useRef(room.messages.length);
   useEffect(() => {
+    if (floating && messagesRef.current) {
+      messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+      previousCount.current = room.messages.length;
+      return;
+    }
     if (room.messages.length > previousCount.current) {
       messagesRef.current?.scrollIntoView({
         block: "end",
@@ -24,19 +34,25 @@ export default function ChatPanel({ room }) {
       });
     }
     previousCount.current = room.messages.length;
-  }, [room.messages.length]);
+  }, [room.messages.length, floating]);
   return (
     <section className="card panel chat room-content">
-      <div className="panel-head">
-        <div>
-          <h2>Room chat</h2>
-          <p className="panel-subtitle">
-            Messages are shared with your collaborator and saved in this room.
-          </p>
+      {!floating && (
+        <div className="panel-head">
+          <div>
+            <h2>Room chat</h2>
+            <p className="panel-subtitle">
+              Messages are shared with your collaborator and saved in this room.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       {"\n          "}
-      <div className="chat-messages" id="chat-messages" ref={messagesRef}>
+      <div
+        className="chat-messages"
+        id={floating ? "floating-chat-messages" : "chat-messages"}
+        ref={messagesRef}
+      >
         {room.messages.map((message, itemIndex) => (
           <Fragment key={itemIndex}>
             <div className="message">
@@ -90,9 +106,11 @@ export default function ChatPanel({ room }) {
       ) : (
         <form
           className="chat-compose"
-          id="chat-form"
+          id={floating ? "floating-chat-form" : "chat-form"}
+          data-form="chat-form"
+          data-room={room.id}
           noValidate
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             // An empty message never reaches the server.
             if (!event.currentTarget.elements.message.value.trim()) {
               event.preventDefault();
@@ -105,22 +123,43 @@ export default function ChatPanel({ room }) {
               event.currentTarget.elements.message.focus();
               return;
             }
-            onSubmit(event);
+            const form = event.currentTarget;
+            const success = await onSubmit(event);
+            if (success && floating) {
+              onDraftChange?.("");
+              form.reset();
+            }
           }}
         >
           <input
-            id="chat-input"
+            id={floating ? "floating-chat-input" : "chat-input"}
+            value={floating ? draft : undefined}
+            onChange={
+              floating
+                ? (event) => onDraftChange?.(event.target.value)
+                : undefined
+            }
             name="message"
+            disabled={state.busy}
             placeholder="Write a message…"
             aria-label="Write a message"
             aria-invalid={Boolean(chatError)}
-            aria-describedby={chatError ? "chat-input-error" : undefined}
+            aria-describedby={
+              chatError
+                ? floating
+                  ? "floating-chat-input-error"
+                  : "chat-input-error"
+                : undefined
+            }
           />
           <button className="btn primary" type="submit" disabled={state.busy}>
             Send
           </button>
           {chatError && (
-            <p id="chat-input-error" className="field-help field-error">
+            <p
+              id={floating ? "floating-chat-input-error" : "chat-input-error"}
+              className="field-help field-error"
+            >
               {chatError}
             </p>
           )}

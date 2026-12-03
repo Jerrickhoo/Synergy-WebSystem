@@ -394,6 +394,70 @@ test("last mutual confirmation launches atomically, notifies both, and undo enfo
   );
 });
 
+for (const reviewer of ["founder", "mentor"])
+  test(`the ${reviewer} can review an advisory cycle after the remaining check-ins are canceled`, (t) => {
+    const { a, b, w, act, pair, clock } = fixture(t, { mentorship: true });
+    const activeRoomId = pair("ongoing");
+    const room = (user) =>
+      w.get(user.token, user.role).state.rooms[activeRoomId];
+    act(a, {
+      form: "propose-check-in-time",
+      activeRoomId,
+      values: {
+        date: new Date(clock.value + 2 * 86400000).toISOString().slice(0, 10),
+        time: "10:00",
+        timeZone: "Asia/Manila",
+      },
+    });
+    act(b, { action: "confirm-check-in-time", activeRoomId });
+    assert.throws(
+      () => act(a, { action: "start-cycle-review", activeRoomId }),
+      /Resolve or cancel every check-in/,
+    );
+    const sessions = room(a).milestones.checkins.schedules;
+    clock.value = Date.parse(sessions[0].startsAt) + 60000;
+    for (const user of [a, b])
+      act(user, {
+        action: "report-attendance",
+        activeRoomId,
+        values: { scheduleIndex: 0, status: "held" },
+      });
+    for (const scheduleIndex of [1, 2, 3])
+      act(a, {
+        action: "cancel-session",
+        activeRoomId,
+        values: { scheduleIndex, reason: "We no longer need this check-in." },
+      });
+    const who = reviewer === "founder" ? a : b;
+    act(who, { action: "start-cycle-review", activeRoomId });
+    for (const user of [a, b]) {
+      const current = room(user);
+      assert.equal(current.cycle.phase, "review");
+      assert.equal(
+        current.milestones.checkins.schedules.filter(
+          (session) => session.outcome === "held",
+        ).length,
+        1,
+      );
+      assert.equal(
+        current.milestones.checkins.schedules.filter(
+          (session) => session.cancelledAt,
+        ).length,
+        3,
+      );
+      assert.equal(
+        Boolean(current.milestones.checkins.me),
+        false,
+        "canceled check-ins are not marked held",
+      );
+    }
+    act(who, {
+      form: "cycle-review",
+      activeRoomId,
+      values: { rating: 4, note: "Reviewing the completed work." },
+    });
+  });
+
 test("ongoing advisory reserves check-ins and uses blind cycle reviews for continuation and finish", (t) => {
   const { a, b, w, act, pair, clock } = fixture(t, { mentorship: true });
   const activeRoomId = pair("ongoing");

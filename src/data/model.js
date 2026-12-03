@@ -150,7 +150,7 @@ export function createModel(state) {
       : {
           matched: "Matched",
           "in-progress": "In progress",
-          launched: type === "mentorship" ? "Completed" : "Launched",
+          launched: type === "mentorship" ? "Completed" : "Work completed",
           reviewed: "Reviewed",
           cancelled: "Closed",
         }[status];

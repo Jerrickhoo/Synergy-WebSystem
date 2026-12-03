@@ -2209,7 +2209,10 @@ export function createWorkspace(file, options = {}) {
         text,
         room.id,
         Object.fromEntries(
-          Object.entries(extra).filter(([, value]) => value !== undefined),
+          Object.entries({
+            actorName: displayName(account, room.role),
+            ...extra,
+          }).filter(([, value]) => value !== undefined),
         ),
       );
     state.rooms[room.id] = room;
@@ -3538,6 +3541,8 @@ export function createWorkspace(file, options = {}) {
     if (room && !state.formErrors && encode(room) !== previousRoom) {
       room.updatedAt = new Date(now()).toISOString();
       mirror(account, state, room, partnerText, {
+        messageId:
+          input.form === "chat-form" ? room.messages.at(-1)?.id : undefined,
         tab:
           input.form === "chat-form"
             ? "chat"

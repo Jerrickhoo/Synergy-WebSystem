@@ -19,6 +19,8 @@ export default function MeetingForm({
   onDone,
 }) {
   const { state, onSubmit, onAction } = useApp();
+  const errors =
+    state.formErrors?.scope === "meeting" ? state.formErrors.fields : {};
   const id = useId();
   const [roomId, setRoomId] = useState(rooms[0]?.id || "");
   const room = rooms.find((item) => item.id === roomId) || rooms[0];
@@ -89,10 +91,12 @@ export default function MeetingForm({
             defaultValue={initialDate >= today ? initialDate : today}
             required
           />
+          {errors?.date && <p className="field-error">{errors.date}</p>}
         </div>
         <div className="field">
           <label htmlFor={`${id}-time`}>Time</label>
           <input id={`${id}-time`} type="time" name="time" required />
+          {errors?.time && <p className="field-error">{errors.time}</p>}
         </div>
         <div className="field">
           <label htmlFor={`${id}-duration`}>Length</label>

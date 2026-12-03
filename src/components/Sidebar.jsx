@@ -184,6 +184,19 @@ export default function Sidebar() {
       >
         <div className="sidebar-head">
           <Brand />
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
+            title={rail ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!rail}
+            aria-controls="workspace-sidebar"
+            onClick={toggle}
+          >
+            <span className="nav-icon">
+              <Icon name="menu" />
+            </span>
+          </button>
         </div>
         <nav className="nav" aria-label="Main navigation">
           {primaryNavigation(state.role).map(([page, label, icon]) => {

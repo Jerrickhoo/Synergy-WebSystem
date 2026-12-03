@@ -4,6 +4,13 @@ import ReportCollaborator from "../components/ReportCollaborator.jsx";
 import ChatPanel from "../components/ChatPanel.jsx";
 import MilestonesPanel from "../components/MilestonesPanel.jsx";
 import TaskBoard from "../components/TaskBoard.jsx";
+import DealRoomOverview from "../components/DealRoomOverview.jsx";
+import WaitingForPartner from "../components/WaitingForPartner.jsx";
+import ProgressNavigation from "../components/ProgressNavigation.jsx";
+import {
+  nextActionOutcome,
+  nextActionOwner,
+} from "../data/progress-navigation.js";
 import MentorshipCycle from "../components/MentorshipCycle.jsx";
 import SchedulePanel from "../components/SchedulePanel.jsx";
 import MeetingsPanel from "../components/MeetingsPanel.jsx";
@@ -15,6 +22,8 @@ import Avatar from "../components/Avatar.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import Icon from "../components/Icon.jsx";
 import StepDots from "../components/StepDots.jsx";
+import { dealStageLabels } from "../data/room-progress.js";
+import { typeLabel } from "../data/collaboration-types.js";
 import {
   terminalStatuses,
   accountVerified,
@@ -55,6 +64,13 @@ function NowBar({ room, partnerName }) {
           {next.done ? "Status" : next.mine ? "Your turn" : "Their turn"}
         </span>
         <strong>{next.text}</strong>
+        <span className="next-action-owner">
+          {nextActionOwner(next, partnerName)}
+        </span>
+        {nextActionOutcome(room, next) && (
+          <span className="now-detail">{nextActionOutcome(room, next)}</span>
+        )}
+        <WaitingForPartner next={next} name={partnerName} />
         {(next.detail || next.due) && (
           <span className="now-detail">
             {next.detail}
@@ -81,13 +97,21 @@ function NowBar({ room, partnerName }) {
           </button>
         )}
         {!next.mine && !next.done && room.status !== "launched" && (
-          <button
-            className="btn"
-            disabled={state.busy}
-            onClick={() => onAction({ action: "nudge-partner" })}
-          >
-            Send a nudge
-          </button>
+          <>
+            <button
+              className="btn"
+              onClick={() => onAction({ action: "room-tab", tab: "chat" })}
+            >
+              Message collaborator
+            </button>
+            <button
+              className="btn"
+              disabled={state.busy}
+              onClick={() => onAction({ action: "nudge-partner" })}
+            >
+              Send a nudge
+            </button>
+          </>
         )}
       </div>
     </section>
@@ -124,18 +148,12 @@ function ExchangeRoom() {
     }[room.status] || 0;
   const milestones = Object.entries(room.milestones);
   // "Terms agreed" is only true once both have accepted (D3).
-  const labels = [
-    "Matched",
-    stage >= 2 ? "Terms agreed" : "Agreeing terms",
-    "In progress",
-    mentoring ? "Completed" : "Launched",
-    "Reviewed",
-  ];
+  const labels = dealStageLabels(room);
   const termsNote =
     room.status === "terms"
       ? `${agreement.confirmedByMe ? 1 : 0} of 2 accepted`
       : "";
-  const tab = state.roomTab === "tasks" ? "milestones" : state.roomTab;
+  const tab = state.roomTab || "overview";
   const tabsRef = useRef(null);
   useLayoutEffect(() => {
     const tabs = tabsRef.current;
@@ -156,6 +174,8 @@ function ExchangeRoom() {
     return () => observer.disconnect();
   }, [tab, room.id]);
   let panel = "";
+  if (tab === "overview")
+    panel = <DealRoomOverview room={room} partnerName={partnerName} />;
   if (tab === "tasks") panel = <TaskBoard room={room} partner={partner} />;
   if (tab === "schedule")
     panel =
@@ -183,13 +203,6 @@ function ExchangeRoom() {
           partner={partner}
           milestones={milestones}
         />
-        <details
-          className="card panel section-gap"
-          open={state.roomTab === "tasks" || undefined}
-        >
-          <summary>Task board · optional room tool</summary>
-          <TaskBoard room={room} partner={partner} />
-        </details>
       </>
     );
   if (tab === "chat")
@@ -202,7 +215,9 @@ function ExchangeRoom() {
       />
     );
   const roomTitle =
-    room.type === "mentorship" ? "Mentorship room" : room.engagementType;
+    room.type === "mentorship"
+      ? "Mentorship room"
+      : typeLabel(room.engagementType);
   const prototypePartner = Boolean(partner?.prototypePartner);
   return (
     <div className="page room-detail-page page-enter">
@@ -319,42 +334,14 @@ function ExchangeRoom() {
             name={mentoring ? "Mentorship progress" : "Deal Room progress"}
             className="stage-compact-dots"
           />
-          <ol
-            className="stage-line"
-            aria-label={
-              mentoring ? "Mentorship progress" : "Deal Room progress"
+          <ProgressNavigation
+            room={room}
+            onNavigate={(step) =>
+              step.review
+                ? onAction({ page: "review" })
+                : onAction({ action: "room-tab", tab: step.tab })
             }
-          >
-            {labels.map((label, index) => (
-              <li
-                key={index}
-                aria-current={index === stage ? "step" : undefined}
-                className={
-                  "stage " +
-                  (index < stage ? "done" : "") +
-                  " " +
-                  (index === stage ? "current" : "")
-                }
-              >
-                <span className="stage-dot">
-                  {index < stage ? <Icon name="check" /> : ""}
-                </span>
-                <span>
-                  {label}
-                  {index === 1 && termsNote && (
-                    <small className="stage-note">{termsNote}</small>
-                  )}
-                  <span className="visually-hidden">
-                    {index < stage
-                      ? ", complete"
-                      : index === stage
-                        ? ", current stage"
-                        : ", not started"}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          />
         </>
       )}
       <NowBar room={room} partnerName={partnerName} />
@@ -378,8 +365,10 @@ function ExchangeRoom() {
         aria-label={mentoring ? "Mentorship sections" : "Deal Room sections"}
       >
         {[
+          ["overview", "Overview"],
           ["terms", room.terms.partnerLocked ? "Agreement" : "Terms"],
           ["milestones", "Milestones"],
+          ["tasks", "Tasks"],
           // Exchange collaborations plan meetings; a mentorship schedules
           // its sessions.
           ["schedule", room.type === "mentorship" ? "Schedule" : "Meetings"],

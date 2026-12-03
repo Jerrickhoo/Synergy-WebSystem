@@ -21,6 +21,21 @@ import {
   validateSchedule,
 } from "../src/state/validation.js";
 
+test("floating conversations keep the current page and reject rooms from another role", () => {
+  const state = createInitialState();
+  state.page = "settings";
+  state.rooms = { mine: { role: "founder" }, other: { role: "mentor" } };
+  transition(state, { action: "floating-chat", open: true, id: "mine" });
+  assert.equal(state.page, "settings");
+  assert.equal(state.activeRoomId, null);
+  assert.equal(state.floatingChatRoomId, "mine");
+  transition(state, { action: "floating-chat", open: false, id: "mine" });
+  assert.equal(state.floatingChatOpen, false);
+  assert.equal(state.floatingChatRoomId, "mine");
+  transition(state, { action: "floating-chat", open: true, id: "other" });
+  assert.equal(state.floatingChatRoomId, null);
+});
+
 test("connection outages stay in one persistent notice and recovery announces once", () => {
   const state = createInitialState();
   for (let poll = 0; poll < 4; poll++) connectionInterrupted(state);

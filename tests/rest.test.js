@@ -368,6 +368,11 @@ test("rooms, messages and Updates as resources", async (t) => {
   );
   assert.equal(sent.status, 201);
   assert.equal(sent.result.message.text, "Can we start on Monday?");
+  const updates = await call("GET", "notifications", undefined, blair.token);
+  const messageNotice = updates.result.notifications.find(
+    (item) => item.roomId === roomId && item.tab === "chat",
+  );
+  assert.equal(messageNotice.messageId, sent.result.message.id);
   assert.equal(
     (
       await call(

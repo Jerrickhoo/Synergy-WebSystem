@@ -7,6 +7,8 @@ import {
   notificationDestination,
   needsAction,
   relativeTime,
+  notificationResolved,
+  notificationIdentity,
 } from "../data/notifications.js";
 
 export function useUpdateClock() {
@@ -22,6 +24,7 @@ export default function NotificationRow({ item, now, compact = false }) {
   const { state, model, onAction } = useApp();
   const [kind, icon] = notificationKind(item.kind);
   const destination = notificationDestination(item, state, model.rolePeople());
+  const identity = notificationIdentity(item, state, model.rolePeople());
   const alternatives = item.alternatives?.filter(({ id }) =>
     model.rolePeople().some((person) => person.id === id && person.available),
   );
@@ -36,7 +39,8 @@ export default function NotificationRow({ item, now, compact = false }) {
       : destination.context;
   // One muted line under the title: what kind of update, and its context.
   const details = [
-    kind,
+    item.tab === "chat" || item.kind === "message" ? "Message" : kind,
+    identity.room,
     context,
     item.dueAt &&
       `Due ${new Date(item.dueAt).toLocaleDateString(undefined, {
@@ -45,22 +49,43 @@ export default function NotificationRow({ item, now, compact = false }) {
         day: "numeric",
         month: "short",
       })}`,
-    item.sessionAt && `Session ${scheduleLabel(item.sessionAt)}`,
+    item.sessionAt &&
+      `Session ${scheduleLabel(item.sessionAt, { showZone: true })}`,
   ].filter(Boolean);
   const open = async (command) => {
     if (state.notificationOpen) onAction({ action: "toggle-notifications" });
-    await onAction(command);
-    if (!item.read) onAction({ action: "read-notifications", id: item.id });
+    const success = await onAction(command);
+    if (success === false) return;
+    if (!item.read)
+      onAction({
+        action: "read-notifications",
+        id: item.id,
+        ids: item.groupedIds,
+      });
   };
   return (
     <article
-      className={`notification-entry update-row ${item.read ? "read" : "unread"} ${needsAction(item) ? "update-urgent" : ""} ${compact ? "update-compact" : ""}`}
+      className={`notification-entry update-row ${item.read ? "read" : "unread"} ${needsAction(item, state) ? "update-urgent" : ""} ${compact ? "update-compact" : ""}`}
     >
       <span className="update-icon" aria-hidden="true">
         <Icon name={icon} />
       </span>
       <div className="update-content">
-        <p className="update-title">{item.text}</p>
+        <span className="update-category">
+          {needsAction(item, state)
+            ? "Action needed"
+            : notificationResolved(item, state) &&
+                (item.category === "action" || item.kind === "check-in-time")
+              ? "Resolved"
+              : item.category === "reminders" || item.kind.includes("reminder")
+                ? "Reminder"
+                : "Update"}
+        </span>
+        <p className="update-title">
+          {item.actorName && !item.text.includes(item.actorName)
+            ? `${item.actorName}: ${item.text}`
+            : item.text}
+        </p>
         <p className="update-context">{details.join(" · ")}</p>
         {alternatives?.length > 0 && (
           <div className="mentoring-alternatives">
@@ -111,7 +136,11 @@ export default function NotificationRow({ item, now, compact = false }) {
                 className="btn small update-read-action"
                 disabled={state.busy}
                 onClick={() =>
-                  onAction({ action: "read-notifications", id: item.id })
+                  onAction({
+                    action: "read-notifications",
+                    id: item.id,
+                    ids: item.groupedIds,
+                  })
                 }
               >
                 Mark as read

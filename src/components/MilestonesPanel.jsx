@@ -15,6 +15,7 @@ import {
 import { formatDate } from "../data/dates.js";
 import { collaboratorSlots } from "../data/home-planner.js";
 import FilePicker from "./FilePicker.jsx";
+import { dealMilestoneState } from "../data/room-progress.js";
 import { HomeCalendar } from "./HomePlanner.jsx";
 
 function blockedReason(room, agreement, id, item) {
@@ -215,13 +216,10 @@ function Milestone({ room, agreement, partnerName, id, item, index, current }) {
   const entries = Object.entries(room.milestones);
   const blocked = blockedReason(room, agreement, id, item);
   const both = item.me && item.partner;
-  const status = both
-    ? "Confirmed by both"
-    : item.me
-      ? `You marked it done · waiting for ${partnerName}`
-      : item.partner
-        ? `${partnerName} marked it done · your confirmation is needed`
-        : "Not started";
+  const status = dealMilestoneState(
+    item,
+    (room.tasks || []).filter((task) => task.milestoneId === id),
+  );
   const owner =
     item.ownerAccountId === "both"
       ? "Both of you"
@@ -650,10 +648,10 @@ export default function MilestonesPanel({ room, agreement, partner }) {
             : launched
               ? room.type === "mentorship"
                 ? "Mentorship completed"
-                : "Collaboration launched"
+                : "Work completed"
               : room.type === "mentorship"
                 ? "Completing the mentorship"
-                : "Launching"}
+                : "Completing the collaboration"}
         </h3>
         {!launched && (
           <p className="muted">
@@ -664,7 +662,7 @@ export default function MilestonesPanel({ room, agreement, partner }) {
         )}
         {!launched && blockers.length > 0 && (
           <>
-            <p className="panel-subtitle">Still needed before launch:</p>
+            <p className="panel-subtitle">Still needed before completion:</p>
             <ul className="launch-blockers" id="launch-blockers">
               {blockers.map((reason) => (
                 <li key={reason}>{reason}</li>
