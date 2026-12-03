@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { randomUUID } from "node:crypto";
 import { decode } from "../src/state/serialization.js";
 import {
   command,
@@ -179,8 +180,9 @@ test("founders see why a paused mentor is unavailable and can filter to who is a
   page,
   request,
 }, testInfo) => {
-  const paused = await newMentor(request, "PausedMentor");
-  await newMentor(request, "OpenMentor");
+  const pausedName = `Paused${randomUUID().slice(0, 4)}`;
+  const paused = await newMentor(request, pausedName);
+  await newMentor(request, `Open${randomUUID().slice(0, 4)}`);
   const founder = await user(request, "AvailFounder");
   await command(request, paused, {
     form: "set-mentor-pause",
@@ -190,9 +192,20 @@ test("founders see why a paused mentor is unavailable and can filter to who is a
   await open(page, founder, "matches");
   await page.getByRole("tab", { name: "Browse all" }).click();
   // Other specs share this database, so narrow the list to this test's mentors.
-  await page.getByLabel("Search matches").fill("PausedMentor");
+  const searchResults = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === "/api/matches" &&
+      url.searchParams.get("tab") === "browse" &&
+      url.searchParams.get("search") === pausedName
+    );
+  });
+  await page.getByLabel("Search matches").fill(pausedName);
+  expect((await searchResults).ok()).toBe(true);
   await expect(
-    page.getByText(/PausedMentor Audit is not taking requests right now/),
+    page.getByText(`${pausedName} Audit is not taking requests right now.`, {
+      exact: true,
+    }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Filters/ }).click();
   await page.getByLabel("Available now").check();
@@ -204,9 +217,11 @@ test("founders see why a paused mentor is unavailable and can filter to who is a
 
   // The paused mentor's page explains the reason and blocks sending.
   await page.getByRole("button", { name: "Clear filters" }).first().click();
-  await page.getByLabel("Search matches").fill("PausedMentor");
+  await page.getByLabel("Search matches").fill(pausedName);
   await page
-    .getByRole("button", { name: /View match\s*: PausedMentor/ })
+    .getByRole("button", {
+      name: new RegExp(`View match\\s*: ${pausedName}`),
+    })
     .click();
   await openRequest(page);
   await expect(

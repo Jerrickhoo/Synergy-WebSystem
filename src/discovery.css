@@ -166,6 +166,16 @@
   gap: 20px;
   border: 0;
 }
+.discovery-page .suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.discovery-page .suggestion-actions .btn {
+  white-space: normal;
+  max-width: 100%;
+}
 .discovery-page .empty-state {
   grid-column: 1 / -1;
   padding: 40px 24px;

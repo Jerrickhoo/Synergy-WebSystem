@@ -623,35 +623,37 @@ export default function DiscoverPage() {
                       : "No matches found"}
                 </h3>
                 <p>{emptyCopy}</p>
-                {suggestionsEmpty && (
+                <div className="suggestion-actions">
+                  {suggestionsEmpty && (
+                    <button
+                      className="btn primary"
+                      onClick={() =>
+                        onAction({ action: "match-tab", tab: "browse" })
+                      }
+                    >
+                      Browse all profiles
+                    </button>
+                  )}
                   <button
                     className="btn primary"
-                    onClick={() =>
-                      onAction({ action: "match-tab", tab: "browse" })
-                    }
+                    hidden={!shortlistEmpty}
+                    onClick={() => {
+                      onAction({ action: "clear-filters" });
+                      onAction({ action: "match-tab", tab: "suggested" });
+                    }}
                   >
-                    Browse all profiles
+                    Explore matches
                   </button>
-                )}
-                <button
-                  className="btn primary"
-                  hidden={!shortlistEmpty}
-                  onClick={() => {
-                    onAction({ action: "clear-filters" });
-                    onAction({ action: "match-tab", tab: "suggested" });
-                  }}
-                >
-                  Explore matches
-                </button>
-                {hasFilters && !shortlistEmpty && (
-                  <button
-                    className="btn"
-                    onClick={() => onAction({ action: "clear-filters" })}
-                  >
-                    Clear filters
-                  </button>
-                )}
-                {suggestionsEmpty && need && <MatchAlert need={need} />}
+                  {hasFilters && !shortlistEmpty && (
+                    <button
+                      className="btn"
+                      onClick={() => onAction({ action: "clear-filters" })}
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                  {suggestionsEmpty && need && <MatchAlert need={need} />}
+                </div>
               </section>
             )}
             {showGap && (

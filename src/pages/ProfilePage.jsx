@@ -682,6 +682,25 @@ function ProfileContent() {
                       required
                       type="number"
                       min="1"
+                      inputMode="numeric"
+                      onKeyDown={(event) => {
+                        if (
+                          event.key.length === 1 &&
+                          !/^\d$/.test(event.key) &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.altKey
+                        )
+                          event.preventDefault();
+                      }}
+                      onPaste={(event) => {
+                        if (
+                          !/^\d*$/.test(
+                            event.clipboardData.getData("text/plain"),
+                          )
+                        )
+                          event.preventDefault();
+                      }}
                       value={profile.teamSize}
                     />
                     {/* Working Style Fit compares this with each startup's.
