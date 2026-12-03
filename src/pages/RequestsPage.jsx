@@ -115,7 +115,25 @@ function replyLine(request, mentor) {
     : `You’ll see ${first}’s reply in Updates.`;
 }
 
-export function RequestCard({ request }) {
+export function RequestPreview({ request }) {
+  const { onAction } = useApp();
+  return (
+    <li>
+      <div>
+        <button
+          className="link-btn"
+          onClick={() => onAction({ page: "requests", requestId: request.id })}
+        >
+          {request.name}
+        </button>
+        <p>{formatLabel(request)}</p>
+      </div>
+      <p>{pendingTime(request.expiresAt)}</p>
+    </li>
+  );
+}
+
+function RequestCard({ request }) {
   const { state, model, onAction } = useApp();
   const founder = model
     .rolePeople()
@@ -125,6 +143,7 @@ export function RequestCard({ request }) {
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState([]);
   const cooldown = state.mentorConfig?.cooldownDays?.[reason] || 0;
+  const format = mentorFormat(request.format);
   const commitment =
     commitments[request.format] ||
     (format?.effort
@@ -134,7 +153,6 @@ export function RequestCard({ request }) {
   const error =
     state.mentorshipActionError?.id === request.partnerId &&
     state.mentorshipActionError;
-  const format = mentorFormat(request.format);
   const act = (action, event, values) =>
     onAction(
       {
@@ -147,11 +165,14 @@ export function RequestCard({ request }) {
     );
   return (
     <article
-      className="card panel mentor-request-card"
+      className="card panel mentor-request-card incoming-mentor-request"
       id={`request-${request.id}`}
       tabIndex={-1}
     >
-      <h2>{request.name}</h2>
+      <header className="incoming-request-heading">
+        <h2>{request.name}</h2>
+        <p>{pendingTime(request.expiresAt)}</p>
+      </header>
       {founder && (
         <p className="request-founder">
           {[
@@ -177,10 +198,8 @@ export function RequestCard({ request }) {
       <p className="muted request-meta">
         {request.category ? `${request.category} mentoring · ` : ""}
         {formatLabel(request)} · {format?.effort}
-        {request.price ? ` · ${priceLabel(request.price)}` : ""} ·{" "}
-        {pendingTime(request.expiresAt)}
-      </p>
-      <p className="request-meta">
+        {request.price ? ` · ${priceLabel(request.price)}` : ""}
+        {" · "}
         {request.score}% match · {matchStrength(request.score)}
       </p>
       <FounderTrackRecord trackRecord={request.trackRecord} />
@@ -250,7 +269,7 @@ export function RequestCard({ request }) {
           ) : null}
         </div>
       )}
-      <div className="mentor-request-controls">
+      <footer className="mentor-request-controls incoming-request-actions">
         <button
           className="btn primary"
           disabled={state.busy}
@@ -274,7 +293,7 @@ export function RequestCard({ request }) {
         >
           Refer
         </button>
-      </div>
+      </footer>
       {commitment && !mode && (
         <p className="request-commitment">{commitment}</p>
       )}

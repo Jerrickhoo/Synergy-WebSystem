@@ -1154,6 +1154,11 @@ test("keyboard navigation and accessibility checks cover login, discovery, setti
   await page.getByRole("tab", { name: "Suggested", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: /Saved/ })).toBeFocused();
+  // The Saved request resolves after focus moves. Wait for its empty state
+  // to mount so check() can wait for its entrance animation before scanning.
+  await expect(
+    page.getByRole("button", { name: "Explore matches", exact: true }),
+  ).toBeVisible();
   await check();
   await page.goto("/#/settings");
   await page.locator("#danger-zone > summary").click();

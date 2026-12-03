@@ -127,9 +127,18 @@ export default function MentorImpact({
     !trust.highlights?.length
   )
     return null;
-  // Before the first held session, one specific line replaces a grid of
-  // "Not enough data yet" tiles (readiness plan P8).
-  if (!sessions && !metrics.some((data) => hasData(data, min)))
+  if (!sessions && !metrics.some((data) => hasData(data, min))) {
+    if (privateView && !embedded)
+      return (
+        <section className={`${frame} mentor-impact-empty`}>
+          <Heading>Your first session</Heading>
+          <p>
+            After you hold a session, you’ll see your mentoring hours and
+            founders helped here.
+          </p>
+          <p>Ratings and response rates appear once there’s enough activity.</p>
+        </section>
+      );
     return (
       <section className={frame}>
         <Heading>Mentoring impact</Heading>
@@ -141,6 +150,7 @@ export default function MentorImpact({
         </p>
       </section>
     );
+  }
   return (
     <section className="card panel section-gap">
       <h2>Mentoring impact</h2>

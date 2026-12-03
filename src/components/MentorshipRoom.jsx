@@ -770,7 +770,7 @@ function AdvisoryCycle({ room, partner }) {
         </div>
       )}
       {room.cycleHistory?.map((previous) => (
-        <details key={previous.number}>
+        <details className="room-cycle-history" key={previous.number}>
           <summary>Cycle {previous.number} history</summary>
           <p>{previous.goals}</p>
           <p>{previous.summary}</p>
@@ -1357,7 +1357,9 @@ export default function MentorshipRoom({ room }) {
   ];
   const tab = tabs.find(([id]) => id === state.roomTab)?.[0] || "overview";
   return (
-    <div className="page room-detail-page page-enter">
+    <div
+      className={`page room-detail-page page-enter${room.role === "mentor" ? " mentor-room-view" : ""}`}
+    >
       <PageHeader
         title="Mentorship room"
         intro={`${format.label} with ${partner?.name || "your collaborator"}`}
@@ -1632,7 +1634,7 @@ export default function MentorshipRoom({ room }) {
                   </div>
                 ))}
               {!goalConfirmed && !info.question && !info.desiredOutcome && (
-                <div>
+                <div className="room-goal-proposed">
                   <h3>Proposed goal</h3>
                   <p className="preserve-lines">
                     {room.terms.draft.goal || "Agree on a focus in chat."}

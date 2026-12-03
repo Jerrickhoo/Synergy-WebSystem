@@ -368,6 +368,12 @@
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
+.calendar-controls.mentor-calendar-controls {
+  align-items: flex-end;
+}
+.mentor-calendar-controls .calendar-collaboration-filter {
+  align-items: flex-start;
+}
 /* A white track like the cards, so it holds up on the page backdrop; the
    chosen view is tinted and outlined. */
 .calendar-view-switch {

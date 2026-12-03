@@ -49,7 +49,11 @@ export function MenteeRow({ room, partner, next, primary = false }) {
       {/* What the founder wants out of it, and how far along it is. The
           stage itself is the group's heading, so the step isn't named. */}
       <div className="mentee-progress">
-        {goal && <p className="mentee-goal">{goal}</p>}
+        {goal && (
+          <p className="mentee-goal">
+            <strong>Goal</strong> {goal}
+          </p>
+        )}
         {step && (
           <>
             <p className="mentee-step" aria-hidden="true">
