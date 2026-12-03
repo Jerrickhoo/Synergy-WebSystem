@@ -69,3 +69,30 @@ test("next-action guidance explains results without asking waiting users to act"
     /both collaborators/,
   );
 });
+
+test("a cycle awaiting the other private review stays pending and navigates to the review form", () => {
+  const room = {
+    type: "mentorship",
+    template: mentorTemplate("ongoing-advisory"),
+    role: "founder",
+    status: "in-progress",
+    terms: { draft: { format: "ongoing-advisory" } },
+    milestones: milestoneSet("ongoing-advisory"),
+    mentorship: {},
+    review: {},
+    cycle: {
+      phase: "review",
+      confirmedAt: "2031-01-01",
+      checkIns: 4,
+      reviews: { founder: {} },
+    },
+  };
+  room.milestones.progress.me = room.milestones.progress.partner = true;
+  const steps = progressNavigation(room);
+  const current = steps.find((step) => step.current);
+  assert.equal(current.label, "Cycle review");
+  assert.equal(current.done, false);
+  assert.equal(current.target, "room-cycle");
+  assert.equal(current.available, true);
+  assert.equal(steps.find((step) => step.review).available, false);
+});

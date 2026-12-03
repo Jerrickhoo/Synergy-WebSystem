@@ -10,7 +10,7 @@ export default function ProgressNavigation({ room, onNavigate }) {
   return (
     <div className="room-progress-navigation">
       <ol
-        className="stage-line interactive-stage-line"
+        className={`stage-line interactive-stage-line${room.type === "mentorship" ? " mentor-stage-line" : ""}`}
         aria-label="Collaboration progress"
       >
         {progressNavigation(room).map((step, index) => (

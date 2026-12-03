@@ -37,7 +37,7 @@ export function progressNavigation(room) {
       ? "room-goal"
       : label.includes("follow-up")
         ? "room-followup"
-        : label.includes("progress")
+        : label.includes("progress") || label === "cycle review"
           ? "room-cycle"
           : schedule
             ? "room-schedule"

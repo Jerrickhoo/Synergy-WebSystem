@@ -1,5 +1,7 @@
 /* Synergy: tokens, shared components, and responsive layouts. */
-.notification-message-preview { white-space: pre-line; }
+.notification-message-preview {
+  white-space: pre-line;
+}
 .stage-navigation-button {
   display: flex;
   flex-direction: column;
