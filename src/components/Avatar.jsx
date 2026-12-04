@@ -57,17 +57,19 @@ export default function Avatar({
       style={size ? { width: size, height: size } : undefined}
       aria-hidden="true"
     >
-      {source && failedImage !== image ? (
-        <img
-          key={image}
-          src={source}
-          alt=""
-          decoding="async"
-          onError={() => setFailedImage(image)}
-        />
-      ) : (
-        <DefaultAvatar identity={identity} name={name} />
-      )}
+      <span className="avatar-photo">
+        {source && failedImage !== image ? (
+          <img
+            key={image}
+            src={source}
+            alt=""
+            decoding="async"
+            onError={() => setFailedImage(image)}
+          />
+        ) : (
+          <DefaultAvatar identity={identity} name={name} />
+        )}
+      </span>
       {verified && (
         <span className="avatar-check">
           <Icon name="check" />

@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { user, command, open, pair } from "./founder-browser-helpers.js";
+import sharp from "sharp";
+import {
+  user,
+  command,
+  open,
+  pair,
+  founderProfile,
+} from "./founder-browser-helpers.js";
 
 test("compact rooms preserve actions, stage guidance and sender previews", async ({
   page,
@@ -66,27 +73,50 @@ for (const role of ["founder", "mentor"]) {
       role === "mentor" ? mentorProfile : undefined,
       role,
     );
-    const portrait = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="240"><rect width="80" height="240" fill="#087f83"/><circle cx="40" cy="50" r="28" fill="#efc39e"/></svg>').toString("base64")}`;
+    const png = await sharp(
+      Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="240"><rect width="80" height="240" fill="#087f83"/><circle cx="40" cy="50" r="28" fill="#efc39e"/></svg>',
+      ),
+    )
+      .png()
+      .toBuffer();
+    const portrait = `data:image/png;base64,${png.toString("base64")}`;
+    const upload = await request.post("/api/profile", {
+      headers: { Authorization: `Bearer ${account.token}` },
+      data: {
+        role,
+        form: "profile-form",
+        values: {
+          ...(role === "founder" ? founderProfile : mentorProfile),
+          image: portrait,
+          ...(role === "founder"
+            ? { personImage: portrait, startupName: "Portrait Demo Startup" }
+            : {}),
+        },
+      },
+    });
+    expect(upload.ok()).toBe(true);
+    const saved = await upload.json();
+    expect(saved.state.profiles[role].image).toMatch(/^\/api\/avatars\//);
+    let verified = false;
     await page.route("**/api/state*", async (route) => {
       const response = await route.fetch();
       const body = await response.json();
       if (body.state) {
-        body.state.verification = "verified";
-        body.state.profiles[role].image = portrait;
-        if (role === "founder") {
-          body.state.profiles[role].personImage = portrait;
-          body.state.profiles[role].startupName = "Portrait Demo Startup";
-        }
+        body.state.verification = verified ? "verified" : "unverified";
       }
       await route.fulfill({ response, json: body });
     });
     await open(page, account, "profile");
     if (role === "founder")
-      await expect(page.locator(".own-identity-person > img")).toBeVisible();
+      await expect(page.locator(".own-identity-person img")).toBeVisible();
+    await expect(page.locator(".account-button .avatar-check")).toHaveCount(0);
+    verified = true;
+    await page.reload();
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 900 });
       const images = page.locator(
-        ".account-button .avatar > img, .own-identity-panel .avatar > img",
+        ".account-button .avatar img, .own-identity-panel .avatar img",
       );
       await expect(images.first()).toBeVisible();
       for (const img of await images.all()) {
@@ -100,7 +130,8 @@ for (const role of ["founder", "mentor"]) {
           .toBe(true);
         const bounds = await img.evaluate((image) => {
           const photo = image.getBoundingClientRect();
-          const avatar = image.parentElement.getBoundingClientRect();
+          const frame = image.parentElement;
+          const avatar = frame.closest(".avatar").getBoundingClientRect();
           return {
             contained:
               photo.top >= avatar.top - 1 &&
@@ -109,9 +140,17 @@ for (const role of ["founder", "mentor"]) {
               photo.right <= avatar.right + 1,
             square: Math.abs(photo.width - photo.height) <= 1,
             fit: getComputedStyle(image).objectFit,
+            clipped:
+              frame.classList.contains("avatar-photo") &&
+              getComputedStyle(frame).overflow === "hidden",
           };
         });
-        expect(bounds).toEqual({ contained: true, square: true, fit: "cover" });
+        expect(bounds).toEqual({
+          contained: true,
+          square: true,
+          fit: "cover",
+          clipped: true,
+        });
       }
       await expect(page.locator(".account-button .avatar-check")).toBeVisible();
       await page.screenshot({
