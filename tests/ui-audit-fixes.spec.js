@@ -56,6 +56,71 @@ const mentorProfile = {
 };
 
 for (const role of ["founder", "mentor"]) {
+  test(`${role} verified portrait photos stay inside their avatars`, async ({
+    page,
+    request,
+  }) => {
+    const account = await user(
+      request,
+      `Portrait${role}`,
+      role === "mentor" ? mentorProfile : undefined,
+      role,
+    );
+    const portrait = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="240"><rect width="80" height="240" fill="#087f83"/><circle cx="40" cy="50" r="28" fill="#efc39e"/></svg>').toString("base64")}`;
+    await page.route("**/api/state*", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      if (body.state) {
+        body.state.verification = "verified";
+        body.state.profiles[role].image = portrait;
+        if (role === "founder") {
+          body.state.profiles[role].personImage = portrait;
+          body.state.profiles[role].startupName = "Portrait Demo Startup";
+        }
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await open(page, account, "profile");
+    if (role === "founder")
+      await expect(page.locator(".own-identity-person > img")).toBeVisible();
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const images = page.locator(
+        ".account-button .avatar > img, .own-identity-panel .avatar > img",
+      );
+      await expect(images.first()).toBeVisible();
+      for (const img of await images.all()) {
+        await expect
+          .poll(() =>
+            img.evaluate(
+              (image) =>
+                image.complete && image.naturalHeight > image.naturalWidth,
+            ),
+          )
+          .toBe(true);
+        const bounds = await img.evaluate((image) => {
+          const photo = image.getBoundingClientRect();
+          const avatar = image.parentElement.getBoundingClientRect();
+          return {
+            contained:
+              photo.top >= avatar.top - 1 &&
+              photo.left >= avatar.left - 1 &&
+              photo.bottom <= avatar.bottom + 1 &&
+              photo.right <= avatar.right + 1,
+            square: Math.abs(photo.width - photo.height) <= 1,
+            fit: getComputedStyle(image).objectFit,
+          };
+        });
+        expect(bounds).toEqual({ contained: true, square: true, fit: "cover" });
+      }
+      await expect(page.locator(".account-button .avatar-check")).toBeVisible();
+      await page.screenshot({
+        path: `output/playwright/ui-audit-fixes/${role}-portrait-${width}.png`,
+        fullPage: true,
+      });
+    }
+  });
+
   test(`${role} payment settings explain an empty history`, async ({
     page,
     request,
